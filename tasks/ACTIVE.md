@@ -1,5 +1,9 @@
 # งานที่กำลังทำ
 
+## TASK-313 — แผนปรับระบบตามเล่มโครงงาน (SUPERVISOR, CEO, PROJECT_SCOPE=book) — 2026-12-10
+
+- IN_PROGRESS (branch devtee, OWNER_APPROVED 10 ธ.ค. 2569): ขอบเขต src/types/api/users.ts, src/server/validation/users.ts, src/app/users/*, src/server/users/territory.ts, src/server/records/*, src/server/quotes/service.ts, src/server/operations/service.ts, src/server/access/scope.ts, src/server/customers/*, src/server/follow-ups/service.ts, src/server/dashboard/*, src/config/access.ts, src/config/project-scope.ts (ใหม่), src/proxy.ts, next.config.ts, src/components/layout/*, หน้า quotes/orders/customers ที่เช็ก role, prisma/migrations/20261210_supervisor_ceo_roles, scripts/test-supervisor-role.mjs, test-ceo-role.mjs, test-book-scope.mjs, .env.example. ผลสรุป docs/book-scope-result.md (ไม่ commit).
+
 ## TASK-312 — ปรับระบบสำหรับ Role CFO — 2026-10-26
 
 - IMPLEMENTED / WAITING_FOR_UAT: test-cfo-role ใหม่ + test-dashboard CFO. ขอบเขต access.ts (หน้าลูกค้าที่ CFO ใช้ไม่ได้), แดชบอร์ดงานการเงิน (ยังไม่วางบิล, เกินกำหนด, ครบกำหนด ≤7 วัน, ค่าใช้จ่ายเดือนนี้; ตัดงานใบเสนอราคา/ติดตาม). ไม่แตะสิทธิ์ข้อมูลเดิม.
