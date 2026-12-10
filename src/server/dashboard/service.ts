@@ -24,7 +24,10 @@ export async function dashboardData(actor: Actor): Promise<Dashboard> {
   const trendStart = addMonths(monthStart, -11);
   const sections = dashboardSections(actor.roleId);
   const mine = actor.roleId === 'SALES';
+  // TASK-313: SUPERVISOR sees its team (territory); CEO sees the MANAGER view for the whole company.
+  const supervisor = actor.roleId === 'SUPERVISOR';
   const manager = actor.roleId === 'MANAGER';
+  const company = actor.roleId === 'CEO';
   const cfo = actor.roleId === 'ACCOUNTING_CFO';
   const own = (alias: string) =>
     mine
@@ -137,7 +140,7 @@ export async function dashboardData(actor: Actor): Promise<Dashboard> {
             tone: 'danger',
           },
         ];
-        if (mine) {
+        if (mine || supervisor) {
           const [my] = await tx.$queryRaw<
             {
               quotesReturned: number;
@@ -196,7 +199,7 @@ export async function dashboardData(actor: Actor): Promise<Dashboard> {
           );
         }
         let team: Dashboard['team'] = null;
-        if (manager) {
+        if (manager || company) {
           const waiting = await tx.$queryRaw<
             { kind: string; count: number; age: number | null; late: number }[]
           >(
@@ -225,12 +228,18 @@ export async function dashboardData(actor: Actor): Promise<Dashboard> {
             tone: orders.late ? 'danger' : 'warning',
             hint: hint(orders),
           });
+        }
+        if (manager || company || supervisor) {
+          // `scope` limits a SUPERVISOR to its territory; MANAGER/CEO see every seller and territory.
           const sellers = await tx.$queryRaw<NonNullable<Dashboard['team']>['sellers']>(
-            Prisma.sql`SELECT COALESCE(s.created_by_id::text,'') AS id,COALESCE(max(u.name),'-') AS name,count(DISTINCT s.order_id)::int AS orders,sum(s.total)::numeric(14,2)::text AS total FROM ${sold} LEFT JOIN users u ON u.id=s.created_by_id WHERE s.sold_on BETWEEN ${monthStart}::date AND ${today}::date GROUP BY s.created_by_id ORDER BY sum(s.total) DESC,s.created_by_id LIMIT 5`,
+            Prisma.sql`SELECT COALESCE(s.created_by_id::text,'') AS id,COALESCE(max(u.name),'-') AS name,count(DISTINCT s.order_id)::int AS orders,sum(s.total)::numeric(14,2)::text AS total FROM ${sold} LEFT JOIN users u ON u.id=s.created_by_id WHERE s.sold_on BETWEEN ${monthStart}::date AND ${today}::date ${scope} GROUP BY s.created_by_id ORDER BY sum(s.total) DESC,s.created_by_id LIMIT 5`,
           );
           const territories = await tx.$queryRaw<NonNullable<Dashboard['team']>['territories']>(
-            Prisma.sql`SELECT COALESCE(t.id::text,'') AS id,COALESCE(max(t.name),'ยังไม่กำหนดเขต') AS name,count(DISTINCT s.order_id)::int AS orders,sum(s.total)::numeric(14,2)::text AS total FROM ${sold} LEFT JOIN customers c ON c.id=s.customer_id LEFT JOIN sales_territories t ON t.id=c.territory_id WHERE s.sold_on BETWEEN ${monthStart}::date AND ${today}::date GROUP BY t.id ORDER BY sum(s.total) DESC,t.id`,
+            Prisma.sql`SELECT COALESCE(t.id::text,'') AS id,COALESCE(max(t.name),'ยังไม่กำหนดเขต') AS name,count(DISTINCT s.order_id)::int AS orders,sum(s.total)::numeric(14,2)::text AS total FROM ${sold} LEFT JOIN customers c ON c.id=s.customer_id LEFT JOIN sales_territories t ON t.id=c.territory_id WHERE s.sold_on BETWEEN ${monthStart}::date AND ${today}::date ${scope} GROUP BY t.id ORDER BY sum(s.total) DESC,t.id`,
           );
+          team = { sellers, territories };
+        }
+        if (manager) {
           const [returned] = await tx.$queryRaw<{ n: number }[]>(
             Prisma.sql`SELECT count(*)::int AS n FROM customer_create_requests r WHERE r.status='returned' AND r.actor_id=${actor.id}::uuid`,
           );
@@ -241,7 +250,6 @@ export async function dashboardData(actor: Actor): Promise<Dashboard> {
             href: '/customers/requests',
             tone: 'danger',
           });
-          team = { sellers, territories };
         }
         if (sections.customerRequests)
           tasks.push({
@@ -302,6 +310,7 @@ export async function dashboardData(actor: Actor): Promise<Dashboard> {
         return {
           today,
           mine,
+          company,
           cfo,
           team,
           sales: {

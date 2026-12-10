@@ -19,6 +19,8 @@ export type DashboardTask = {
 export type Dashboard = {
   today: string;
   mine: boolean;
+  /** CEO: whole-company overview (TASK-313). */
+  company: boolean;
   cfo: boolean;
   team: {
     sellers: { id: string; name: string; orders: number; total: string }[];

@@ -97,11 +97,13 @@ export default function RoleDashboard() {
           <h2 className="m-0 text-xl poppins-semibold text-[#26364b]">
             {data.mine
               ? 'งานของฉัน'
-              : data.team
-                ? 'ทีมของฉัน'
-                : data.cfo
-                  ? 'งานการเงิน'
-                  : 'ภาพรวมระบบ'}
+              : data.company
+                ? 'ภาพรวมบริษัท'
+                : data.team
+                  ? 'ทีมของฉัน'
+                  : data.cfo
+                    ? 'งานการเงิน'
+                    : 'ภาพรวมระบบ'}
           </h2>
           <p className="m-0 mt-1 text-sm text-[#718096]">ข้อมูล ณ วันที่ {thaiDay(data.today)}</p>
         </div>
