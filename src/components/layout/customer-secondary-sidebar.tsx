@@ -24,13 +24,7 @@ export default function CustomerSecondarySidebar({ roleId }: { roleId: string })
         '/customers/dashboard',
       ].includes(pathname));
   const pages = ADMIN_PAGES.filter(
-    (page) =>
-      page.parentHref === '/customers' &&
-      canSeePage(page.href, roleId) &&
-      (!['/customers/create', '/customers/requests'].includes(page.href) ||
-        ['ADMIN', 'SALES', 'MANAGER'].includes(roleId)) &&
-      (page.href !== '/customers/dashboard/create' ||
-        ['ADMIN', 'MANAGER', 'SALES'].includes(roleId)),
+    (page) => page.parentHref === '/customers' && canSeePage(page.href, roleId),
   );
 
   return (

@@ -105,7 +105,9 @@ for (const recordModule of definitions) {
       fs.readFileSync('src/app/quotes/create/layout.tsx', 'utf8').includes('requireActiveUser'),
     );
     assert.ok(
-      fs.readFileSync('src/server/quotes/service.ts', 'utf8').includes("approve: ['MANAGER']"),
+      fs
+        .readFileSync('src/server/quotes/service.ts', 'utf8')
+        .includes('approve: QUOTE_APPROVER_ROLES'),
     );
     continue;
   }
@@ -140,7 +142,7 @@ for (const recordModule of definitions) {
     'customer-follow-ups': [
       'src/app/customers/dashboard',
       '/api/customer-follow-ups',
-      'SALES',
+      "canSeePage('/customers/dashboard/create'",
       'src/server/follow-ups/service.ts',
       'allow(actor, FOLLOW_UP_WRITERS)',
     ],

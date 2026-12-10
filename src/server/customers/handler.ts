@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { getCurrentApiUser } from '@/server/auth/current-user';
 import { hasSameOrigin } from '@/server/auth/api-authorization';
 import { CustomerError } from '@/server/validation/customer-error';
+import { CUSTOMER_REQUESTER_ROLES } from '@/config/roles';
 import {
   customerDetail,
   deleteCustomer,
@@ -74,7 +75,7 @@ export async function customerHandler(request: NextRequest, action: Action, id?:
       });
     }
     const requester =
-      ['SALES', 'MANAGER'].includes(user.userRole.roleId) &&
+      CUSTOMER_REQUESTER_ROLES.includes(user.userRole.roleId) &&
       ['begin', 'upload', 'status', 'cancel', 'next'].includes(action);
     if (!admin && !requester) throw new CustomerError('ไม่มีสิทธิ์จัดการข้อมูลลูกค้า', 403);
     if (action !== 'next' && action !== 'status' && !hasSameOrigin(request))

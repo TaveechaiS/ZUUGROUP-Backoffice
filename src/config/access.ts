@@ -15,9 +15,9 @@ export const PAGE_ROLES: Record<string, string[]> = {
   '/customers/territories/create': ['ADMIN'],
   '/billing/create': ['ADMIN', 'ACCOUNTING_CFO'],
   '/quotes/create': ['ADMIN', 'SALES', 'SUPERVISOR'],
-  '/customers/create': ['ADMIN', 'SALES', 'MANAGER'],
-  '/customers/requests': ['ADMIN', 'SALES', 'MANAGER'],
-  '/customers/dashboard/create': ['ADMIN', 'SALES', 'MANAGER'],
+  '/customers/create': ['ADMIN', 'SALES', 'SUPERVISOR', 'MANAGER'],
+  '/customers/requests': ['ADMIN', 'SALES', 'SUPERVISOR', 'MANAGER'],
+  '/customers/dashboard/create': ['ADMIN', 'SALES', 'SUPERVISOR', 'MANAGER'],
   '/orders/create': ['ADMIN', 'SALES', 'SUPERVISOR'],
 };
 

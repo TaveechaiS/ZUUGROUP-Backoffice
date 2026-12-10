@@ -2,6 +2,7 @@ import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '@/generated/prisma/client';
 import { customerScope } from '@/server/access/scope';
+import { isSeller } from '@/config/roles';
 import { getPrismaClient } from '@/server/db/prisma';
 import { sqlTableOrder } from '@/server/validation/table-sort';
 import { uuidPattern } from '@/server/validation/products';
@@ -128,7 +129,7 @@ export async function listCustomers(
           Prisma.sql`SELECT DISTINCT province FROM customers WHERE deleted_at IS NULL AND details IS NOT NULL AND province<>'' ${customerScope(scope, Prisma.sql`id`)} ORDER BY province`,
         );
         const territories = await tx.$queryRaw<{ id: string; name: string }[]>(
-          Prisma.sql`SELECT id,name FROM sales_territories WHERE deleted_at IS NULL ${scope.roleId === 'SALES' ? Prisma.sql`AND id IN (SELECT territory_id FROM sales_territory_sales WHERE user_id=${scope.id}::uuid)` : Prisma.empty} ORDER BY name,id`,
+          Prisma.sql`SELECT id,name FROM sales_territories WHERE deleted_at IS NULL ${isSeller(scope.roleId) ? Prisma.sql`AND id IN (SELECT territory_id FROM sales_territory_sales WHERE user_id=${scope.id}::uuid)` : Prisma.empty} ORDER BY name,id`,
         );
         const groups = await tx.$queryRaw<{ id: string; name: string }[]>(
           Prisma.sql`SELECT id,COALESCE(NULLIF(name,''),code) AS name FROM customer_groups WHERE deleted_at IS NULL ORDER BY 2,id`,

@@ -8,8 +8,9 @@ import { page, pageResult, type Actor } from '@/server/operations/service';
 import { likeOf, optionalRange } from '@/server/reports/range';
 import { commitCustomerRequest } from './full';
 import type { CustomerRequestDetail, CustomerRequestRow } from '@/types/api/customer-requests';
+import { CUSTOMER_REQUESTER_ROLES } from '@/config/roles';
 
-export const REQUESTERS = ['SALES', 'MANAGER'];
+export const REQUESTERS = CUSTOMER_REQUESTER_ROLES;
 export const REQUEST_STATUS_TEXT: Record<string, string> = {
   submitted: 'รอตรวจสอบ',
   returned: 'ส่งกลับแก้ไข',
