@@ -34,6 +34,7 @@ import type {
 } from '@/types/api/operations';
 import type { OpenPurchaseLine } from '@/types/api/purchasing';
 import { evaluatePromotion, promotionIdOf, type AppliedPromotion } from '@/server/promotions/apply';
+import { isSeller, SELLER_ROLES } from '@/config/roles';
 export type Actor = { id: string; roleId: string; name: string };
 export type Tx = Prisma.TransactionClient;
 type Policy = { saleMonths: number; donationMonths: number; warningDays: number };
@@ -1053,12 +1054,12 @@ export async function orderWrite(actor: Actor, raw: unknown, orderId?: string) {
   const b = object(raw),
     action = orderId ? str(b.action, 'คำสั่ง') : 'create';
   const roles: Record<string, string[]> = {
-    create: ['SALES', 'ADMIN'],
-    edit: ['SALES', 'MANAGER', 'ADMIN'],
+    create: [...SELLER_ROLES, 'ADMIN'],
+    edit: [...SELLER_ROLES, 'MANAGER', 'ADMIN'],
     approve: ['MANAGER'],
     return: ['MANAGER', 'ADMIN'],
     complete: ['ADMIN'],
-    cancel: ['SALES', 'MANAGER', 'ADMIN'],
+    cancel: [...SELLER_ROLES, 'MANAGER', 'ADMIN'],
   };
   allow(actor, roles[action] ?? []);
   return command(actor, b, `orders.${action}`, async (tx) => {
@@ -1095,7 +1096,7 @@ export async function orderWrite(actor: Actor, raw: unknown, orderId?: string) {
       throw new RecordError(409, 'เอกสารถูกเปลี่ยนแล้ว กรุณาโหลดใหม่');
     if ([S.completed, S.cancelled].includes(before.status as typeof S.completed))
       throw new RecordError(409, 'เอกสารเสร็จสิ้นหรือยกเลิกแล้ว');
-    if (actor.roleId === 'SALES' && before.createdById !== actor.id)
+    if (isSeller(actor.roleId) && before.createdById !== actor.id)
       throw new RecordError(403, 'Sales แก้ได้เฉพาะเอกสารที่สร้างเอง');
     const oldLines = await query<{ productId: string; unitPrice: string }>(
       tx,
@@ -1115,7 +1116,7 @@ export async function orderWrite(actor: Actor, raw: unknown, orderId?: string) {
     );
     if (action === 'edit') {
       if (
-        actor.roleId === 'SALES' &&
+        isSeller(actor.roleId) &&
         ![S.pending, S.returned].includes(before.status as typeof S.pending)
       )
         throw new RecordError(409, 'เอกสารอนุมัติแล้ว ต้องส่งกลับก่อนแก้');

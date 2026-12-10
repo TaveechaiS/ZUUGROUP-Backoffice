@@ -11,6 +11,7 @@ import NotFoundComponent from '@/components/ui/not-found-component';
 import SuccessAlertComponent from '@/components/ui/success-alert-component';
 import ConfirmationDialog from '@/components/ui/confirmation-dialog';
 import DocumentForm, { type DocumentDraft } from '@/components/sales/document-form';
+import { isSeller } from '@/config/roles';
 import {
   Item,
   Section,
@@ -132,7 +133,7 @@ export default function Page() {
     );
 
   const role = options?.actor.roleId ?? '';
-  const isCreator = role === 'SALES' && row?.createdById === options?.actor.id;
+  const isCreator = isSeller(role) && row?.createdById === options?.actor.id;
   const open =
     Boolean(row?.workflowManaged) && !['เสร็จสิ้น', 'ยกเลิก'].includes(row?.status ?? '');
   const canEdit =

@@ -13,6 +13,7 @@ import NotFoundComponent from '@/components/ui/not-found-component';
 import SuccessAlertComponent from '@/components/ui/success-alert-component';
 import ConfirmationDialog from '@/components/ui/confirmation-dialog';
 import DocumentForm, { type DocumentDraft } from '@/components/sales/document-form';
+import { isSeller, QUOTE_APPROVER_ROLES } from '@/config/roles';
 import {
   Item,
   Section,
@@ -151,18 +152,17 @@ export default function Page() {
     Boolean(row?.workflowManaged) &&
     !row?.orderId &&
     ['รออนุมัติ', 'ส่งกลับแก้ไข', 'อนุมัติ'].includes(status);
-  const salesOwn = role !== 'SALES' || isCreator;
+  const seller = isSeller(role);
+  const salesOwn = !seller || isCreator;
   const waiting = ['รออนุมัติ', 'ส่งกลับแก้ไข'].includes(status);
   const canEdit =
-    open && salesOwn && (role === 'MANAGER' || role === 'ADMIN' || (role === 'SALES' && waiting));
-  const canDecide = open && role === 'MANAGER' && waiting;
-  const canReturn = open && ['MANAGER', 'ADMIN'].includes(role) && status !== 'ส่งกลับแก้ไข';
-  const canCancel = open && salesOwn && ['SALES', 'MANAGER', 'ADMIN'].includes(role);
+    open && salesOwn && (role === 'MANAGER' || role === 'ADMIN' || (seller && waiting));
+  const canDecide = open && QUOTE_APPROVER_ROLES.includes(role) && waiting;
+  const canReturn =
+    open && [...QUOTE_APPROVER_ROLES, 'ADMIN'].includes(role) && status !== 'ส่งกลับแก้ไข';
+  const canCancel = open && salesOwn && (seller || ['MANAGER', 'ADMIN'].includes(role));
   const canConvert =
-    open &&
-    status === 'อนุมัติ' &&
-    !expired &&
-    (role === 'ADMIN' || (role === 'SALES' && isCreator));
+    open && status === 'อนุมัติ' && !expired && (role === 'ADMIN' || (seller && isCreator));
 
   return (
     <section

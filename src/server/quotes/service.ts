@@ -37,6 +37,7 @@ import {
 import { QUOTE_DISPLAY_STATUSES, QUOTE_VALID_DAYS } from '@/config/quotes';
 import { evaluatePromotion, promotionIdOf } from '@/server/promotions/apply';
 import type { QuoteLine, QuoteRow } from '@/types/api/quotes';
+import { isSeller, QUOTE_APPROVER_ROLES, SELLER_ROLES } from '@/config/roles';
 
 const Q = {
   pending: 'รออนุมัติ',
@@ -124,13 +125,13 @@ export async function quoteWrite(actor: Actor, raw: unknown, quoteId?: string) {
   const b = object(raw),
     action = quoteId ? str(b.action, 'คำสั่ง') : 'create';
   const roles: Record<string, string[]> = {
-    create: ['SALES', 'ADMIN'],
-    edit: ['SALES', 'MANAGER', 'ADMIN'],
-    approve: ['MANAGER'],
-    reject: ['MANAGER'],
-    return: ['MANAGER', 'ADMIN'],
-    cancel: ['SALES', 'MANAGER', 'ADMIN'],
-    convert: ['SALES', 'ADMIN'],
+    create: [...SELLER_ROLES, 'ADMIN'],
+    edit: [...SELLER_ROLES, 'MANAGER', 'ADMIN'],
+    approve: QUOTE_APPROVER_ROLES,
+    reject: QUOTE_APPROVER_ROLES,
+    return: [...QUOTE_APPROVER_ROLES, 'ADMIN'],
+    cancel: [...SELLER_ROLES, 'MANAGER', 'ADMIN'],
+    convert: [...SELLER_ROLES, 'ADMIN'],
   };
   allow(actor, roles[action] ?? []);
   return command(actor, b, `quotes.${action}`, async (tx) => {
@@ -193,7 +194,7 @@ export async function quoteWrite(actor: Actor, raw: unknown, quoteId?: string) {
     if (!open.includes(before.status))
       throw new RecordError(409, 'ใบเสนอราคาไม่อนุมัติหรือยกเลิกแล้ว');
     const isCreator = before.createdById === actor.id;
-    if (actor.roleId === 'SALES' && !isCreator)
+    if (isSeller(actor.roleId) && !isCreator)
       throw new RecordError(403, 'Sales ดำเนินการได้เฉพาะใบที่สร้างเอง');
     const expired = (before.validUntil ?? '') < today;
     const setStatus = (status: string, extra = Prisma.empty) =>
@@ -202,7 +203,7 @@ export async function quoteWrite(actor: Actor, raw: unknown, quoteId?: string) {
       );
 
     if (action === 'edit') {
-      if (actor.roleId === 'SALES' && before.status === Q.approved)
+      if (isSeller(actor.roleId) && before.status === Q.approved)
         throw new RecordError(409, 'ใบเสนอราคาอนุมัติแล้ว ต้องส่งกลับก่อนแก้');
       const lines = requestedLines(b.lines);
       const oldLines = await query<{ productId: string; unitPrice: string }>(
