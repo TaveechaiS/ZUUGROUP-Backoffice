@@ -6,6 +6,7 @@ import { useRouteData } from '@/components/ui/route-data';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { roles, userPath } from '../user-ui';
+import { canHaveTerritory } from '@/config/roles';
 import { Update, Delete } from '@/service/http';
 import SuccessAlertComponent from '@/components/ui/success-alert-component';
 import ConfirmationDialog from '@/components/ui/confirmation-dialog';
@@ -300,7 +301,7 @@ export default function Page() {
               <Field label="ทีม">
                 <input name="team" defaultValue={user.team} className={`${inputClass} mt-1.5`} />
               </Field>
-              {(user.userRole?.roleId === 'SALES' || user.userRole?.roleId === 'MANAGER') &&
+              {canHaveTerritory(user.userRole?.roleId) &&
                 <fieldset disabled={busy || Boolean(message) || Boolean(pendingProfile)}><UserTerritoryPicker value={territoryId} onChange={setTerritoryId} initial={user.territory} /></fieldset>}
               <button
                 disabled={busy || Boolean(message)}

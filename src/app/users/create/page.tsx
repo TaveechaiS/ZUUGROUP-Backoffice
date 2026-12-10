@@ -5,6 +5,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { roles, userPath } from '../user-ui';
+import { canHaveTerritory } from '@/config/roles';
 import { Post } from '@/service/http';
 import SuccessAlertComponent from '@/components/ui/success-alert-component';
 import { inputClass, primaryButtonClass, secondaryButtonClass } from '@/components/ui/form-classes';
@@ -91,7 +92,7 @@ export default function Page() {
                   </select>
                 </Field>
               </div>
-              {(roleId === 'SALES' || roleId === 'MANAGER') && (
+              {canHaveTerritory(roleId) && (
                 <UserTerritoryPicker value={territoryId} onChange={setTerritoryId} />
               )}
               <Field label="รหัสผ่านครั้งแรก (ขั้นต่ำ 8 ตัวอักษร)">

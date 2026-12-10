@@ -1,5 +1,6 @@
 import { Prisma } from '@/generated/prisma/client';
 import { RecordError } from '@/server/validation/records';
+import { canHaveTerritory, isSeller } from '@/config/roles';
 
 /** Called in the same transaction as the user profile and its audit event. */
 export async function assignUserTerritory(
@@ -22,8 +23,8 @@ export async function assignUserTerritory(
   const user = await tx.user.findUnique({ where: { id: userId }, include: { userRole: true } });
   if (!user || user.deletedAt) throw new RecordError(409, 'บัญชีไม่พร้อมแก้ไข กรุณาโหลดใหม่');
   const role = user.userRole?.roleId;
-  if (territoryId && role !== 'SALES' && role !== 'MANAGER')
-    throw new RecordError(400, 'เลือกเขตได้เฉพาะฝ่ายขายและผู้จัดการ');
+  if (territoryId && !canHaveTerritory(role))
+    throw new RecordError(400, 'เลือกเขตได้เฉพาะฝ่ายขาย หัวหน้าทีม และผู้จัดการ');
   if (territoryId && user.status !== 'ACTIVE' && !old.some((row) => row.id === territoryId))
     throw new RecordError(400, 'ต้องเปิดใช้งานบัญชีก่อนเลือกเขตใหม่');
   if (territoryId) {
@@ -42,7 +43,7 @@ export async function assignUserTerritory(
   await tx.salesTerritorySales.deleteMany({ where: { userId } });
   await tx.salesTerritory.updateMany({ where: { salesId: userId }, data: { salesId: null } });
   await tx.salesTerritory.updateMany({ where: { managerId: userId }, data: { managerId: null } });
-  if (territoryId && role === 'SALES')
+  if (territoryId && isSeller(role))
     await tx.salesTerritorySales.create({ data: { userId, territoryId } });
   if (territoryId && role === 'MANAGER')
     await tx.salesTerritory.update({ where: { id: territoryId }, data: { managerId: userId } });

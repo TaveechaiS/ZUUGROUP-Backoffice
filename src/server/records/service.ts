@@ -310,9 +310,9 @@ export async function recordWrite(
             );
             if (!found.length) throw new RecordError(400, `${f.label} ไม่มีหรือถูกลบแล้ว`);
             if (f.relation === 'users') {
-              const role = f.key === 'managerId' ? 'MANAGER' : 'SALES';
+              const roles = f.key === 'managerId' ? ['MANAGER'] : ['SALES', 'SUPERVISOR'];
               const matches = await tx.$queryRaw<{ id: string }[]>(
-                Prisma.sql`SELECT u.id FROM users u JOIN user_roles r ON r.user_id=u.id WHERE u.id=${value}::uuid AND r.role_id=${role} AND u.status='ACTIVE' FOR UPDATE OF u`,
+                Prisma.sql`SELECT u.id FROM users u JOIN user_roles r ON r.user_id=u.id WHERE u.id=${value}::uuid AND r.role_id=ANY(${roles}::text[]) AND u.status='ACTIVE' FOR UPDATE OF u`,
               );
               if (!matches.length)
                 throw new RecordError(400, `${f.label} ต้องเป็นบัญชีที่ใช้งานอยู่และมีบทบาทตรงกัน`);

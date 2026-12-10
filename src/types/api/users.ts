@@ -15,7 +15,7 @@ export type UserRow = {
   deleteReason: string | null;
 };
 
-export type RoleId = 'ADMIN' | 'SALES' | 'MANAGER' | 'ACCOUNTING_CFO';
+export type RoleId = 'ADMIN' | 'SALES' | 'SUPERVISOR' | 'MANAGER' | 'CEO' | 'ACCOUNTING_CFO';
 export type UserCreateRequest = {
   name: string;
   email: string;

@@ -8,14 +8,14 @@ export async function validateTerritorySales(
 ) {
   // Stable lock order serializes overlapping assignments, including members being removed.
   const users = await tx.$queryRaw<{ id: string; valid: boolean }[]>(Prisma.sql`
-    SELECT u.id, (u.deleted_at IS NULL AND u.status='ACTIVE' AND r.role_id='SALES') AS valid
+    SELECT u.id, (u.deleted_at IS NULL AND u.status='ACTIVE' AND r.role_id IN ('SALES','SUPERVISOR')) AS valid
     FROM users u LEFT JOIN user_roles r ON r.user_id=u.id
     WHERE u.id=ANY(${salesIds}::uuid[]) OR u.id IN
       (SELECT user_id FROM sales_territory_sales WHERE territory_id=${territoryId}::uuid)
     ORDER BY u.id FOR UPDATE OF u`);
   const valid = new Set(users.filter((user) => user.valid).map((user) => user.id));
   if (salesIds.some((id) => !valid.has(id)))
-    throw new RecordError(400, 'ฝ่ายขายต้องเป็นบัญชีที่ใช้งานอยู่และมีบทบาท Sales');
+    throw new RecordError(400, 'ฝ่ายขายต้องเป็นบัญชีที่ใช้งานอยู่และมีบทบาท Sales หรือ Supervisor');
   const taken = await tx.$queryRaw<{ userId: string }[]>(Prisma.sql`
     SELECT user_id AS "userId" FROM sales_territory_sales
     WHERE user_id=ANY(${salesIds}::uuid[])

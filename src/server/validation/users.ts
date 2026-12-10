@@ -1,5 +1,13 @@
-export const ROLE_IDS = ['ADMIN', 'SALES', 'MANAGER', 'ACCOUNTING_CFO'] as const;
+export const ROLE_IDS = [
+  'ADMIN',
+  'SALES',
+  'SUPERVISOR',
+  'MANAGER',
+  'CEO',
+  'ACCOUNTING_CFO',
+] as const;
 import type { RoleId, UserCreateRequest } from '@/types/api/users';
+import { canHaveTerritory } from '@/config/roles';
 import { uuidPattern } from './products';
 
 export function validUserTerritory(value: unknown) {
@@ -32,7 +40,7 @@ export function userCreateInput(
     !isRoleId(body.roleId) ||
     !passwordIsValid(password) ||
     !validUserTerritory(body.territoryId) ||
-    (Boolean(body.territoryId) && body.roleId !== 'SALES' && body.roleId !== 'MANAGER')
+    (Boolean(body.territoryId) && !canHaveTerritory(body.roleId))
   ) {
     return null;
   }
