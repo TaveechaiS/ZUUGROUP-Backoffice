@@ -34,11 +34,11 @@ import type {
 } from '@/types/api/operations';
 import type { OpenPurchaseLine } from '@/types/api/purchasing';
 import { evaluatePromotion, promotionIdOf, type AppliedPromotion } from '@/server/promotions/apply';
-import { isSeller, SELLER_ROLES } from '@/config/roles';
+import { COST_ROLES, isSeller, ORDER_ACTION_ROLES } from '@/config/roles';
 export type Actor = { id: string; roleId: string; name: string };
 export type Tx = Prisma.TransactionClient;
 type Policy = { saleMonths: number; donationMonths: number; warningDays: number };
-export const seesCost = (actor: Actor) => ['ADMIN', 'ACCOUNTING_CFO'].includes(actor.roleId);
+export const seesCost = (actor: Actor) => COST_ROLES.includes(actor.roleId);
 export const query = <T>(tx: Tx, sql: Prisma.Sql) => tx.$queryRaw<T[]>(sql);
 function receiptPrefix() {
   const year =
@@ -1053,15 +1053,7 @@ export async function createOrder(
 export async function orderWrite(actor: Actor, raw: unknown, orderId?: string) {
   const b = object(raw),
     action = orderId ? str(b.action, 'คำสั่ง') : 'create';
-  const roles: Record<string, string[]> = {
-    create: [...SELLER_ROLES, 'ADMIN'],
-    edit: [...SELLER_ROLES, 'MANAGER', 'ADMIN'],
-    approve: ['MANAGER'],
-    return: ['MANAGER', 'ADMIN'],
-    complete: ['ADMIN'],
-    cancel: [...SELLER_ROLES, 'MANAGER', 'ADMIN'],
-  };
-  allow(actor, roles[action] ?? []);
+  allow(actor, ORDER_ACTION_ROLES[action] ?? []);
   return command(actor, b, `orders.${action}`, async (tx) => {
     if (action === 'create')
       return {

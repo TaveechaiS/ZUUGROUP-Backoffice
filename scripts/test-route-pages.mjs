@@ -87,7 +87,9 @@ for (const recordModule of definitions) {
       fs.readFileSync('src/app/orders/create/layout.tsx', 'utf8').includes('requireActiveUser'),
     );
     const service = fs.readFileSync('src/server/operations/service.ts', 'utf8');
-    assert.ok(service.includes("approve: ['MANAGER']") && service.includes("complete: ['ADMIN']"));
+    const roles = fs.readFileSync('src/config/roles.ts', 'utf8');
+    assert.ok(service.includes('allow(actor, ORDER_ACTION_ROLES[action]'));
+    assert.ok(roles.includes("approve: ['MANAGER']") && roles.includes("complete: ['ADMIN']"));
     continue;
   }
   // TASK-275: quotations use the dedicated quote workflow API and the shared document form.
@@ -107,7 +109,8 @@ for (const recordModule of definitions) {
     assert.ok(
       fs
         .readFileSync('src/server/quotes/service.ts', 'utf8')
-        .includes('approve: QUOTE_APPROVER_ROLES'),
+        .includes('allow(actor, QUOTE_ACTION_ROLES[action]') &&
+        fs.readFileSync('src/config/roles.ts', 'utf8').includes('approve: QUOTE_APPROVER_ROLES'),
     );
     continue;
   }

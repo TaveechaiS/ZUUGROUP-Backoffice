@@ -37,7 +37,7 @@ import {
 import { QUOTE_DISPLAY_STATUSES, QUOTE_VALID_DAYS } from '@/config/quotes';
 import { evaluatePromotion, promotionIdOf } from '@/server/promotions/apply';
 import type { QuoteLine, QuoteRow } from '@/types/api/quotes';
-import { isSeller, QUOTE_APPROVER_ROLES, SELLER_ROLES } from '@/config/roles';
+import { isSeller, QUOTE_ACTION_ROLES } from '@/config/roles';
 
 const Q = {
   pending: 'รออนุมัติ',
@@ -124,16 +124,7 @@ async function applyQuotePromotion(
 export async function quoteWrite(actor: Actor, raw: unknown, quoteId?: string) {
   const b = object(raw),
     action = quoteId ? str(b.action, 'คำสั่ง') : 'create';
-  const roles: Record<string, string[]> = {
-    create: [...SELLER_ROLES, 'ADMIN'],
-    edit: [...SELLER_ROLES, 'MANAGER', 'ADMIN'],
-    approve: QUOTE_APPROVER_ROLES,
-    reject: QUOTE_APPROVER_ROLES,
-    return: [...QUOTE_APPROVER_ROLES, 'ADMIN'],
-    cancel: [...SELLER_ROLES, 'MANAGER', 'ADMIN'],
-    convert: [...SELLER_ROLES, 'ADMIN'],
-  };
-  allow(actor, roles[action] ?? []);
+  allow(actor, QUOTE_ACTION_ROLES[action] ?? []);
   return command(actor, b, `quotes.${action}`, async (tx) => {
     const today = bangkokDay();
     if (action === 'create') {
