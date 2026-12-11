@@ -71,8 +71,19 @@ export default function Page() {
                 <Field label="อีเมล">
                   <input name="email" type="email" required className={`${inputClass} mt-2`} />
                 </Field>
-                <Field label="ทีม">
-                  <input name="team" maxLength={120} className={`${inputClass} mt-2`} />
+                <Field label="หน่วยงาน">
+                  <input
+                    name="team"
+                    maxLength={120}
+                    aria-describedby="team-help"
+                    className={`${inputClass} mt-2`}
+                  />
+                  <small
+                    id="team-help"
+                    className="mt-1.5 block text-xs poppins-regular text-[#65758b]"
+                  >
+                    ไม่มีผลกับสิทธิ์ — ทีมขายกำหนดจากเขตขาย
+                  </small>
                 </Field>
                 <Field label="บทบาท">
                   <select

@@ -235,6 +235,7 @@ export default function Page() {
                   <Item label="เขตขาย" value={row.territoryName} />
                   <Item label="สร้างเมื่อ" value={dateTime(row.createdAt)} />
                   <Item label="Sales ประจำเขต" value={row.salesName} />
+                  <Item label="Supervisor ประจำเขต" value={row.supervisorName} />
                   <Item label="Manager ประจำเขต" value={row.managerName} />
                   <Item label="ผู้สร้าง" value={row.createdByName} />
                   <Item label="ผู้อนุมัติ" value={row.approvedByName} />

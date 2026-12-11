@@ -114,6 +114,8 @@ export function Sidebar({
             const pages = allowedPages.filter(
               (page) => page.section === section && !page.secondaryOnly && !page.hiddenFromSidebar,
             );
+            // A heading with nothing under it for this role (or scope) is not shown.
+            if (!pages.length) return null;
             return (
               <section
                 className="m-0 flex shrink-0 items-center gap-1 md:mb-[15px] md:block"

@@ -126,7 +126,10 @@ export type OrderRow = {
   customerName: string;
   territoryName: string;
   managerName: string;
+  /** Territory members with role SALES. */
   salesName: string;
+  /** Territory members with role SUPERVISOR. */
+  supervisorName: string;
   createdByName: string;
   createdById: string | null;
   approvedByName: string;

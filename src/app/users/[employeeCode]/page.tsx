@@ -298,8 +298,14 @@ export default function Page() {
                   className={`${inputClass} mt-1.5`}
                 />
               </Field>
-              <Field label="ทีม">
-                <input name="team" defaultValue={user.team} className={`${inputClass} mt-1.5`} />
+              <Field label="หน่วยงาน">
+                <input
+                  name="team"
+                  defaultValue={user.team}
+                  aria-describedby="team-help"
+                  className={`${inputClass} mt-1.5`}
+                />
+                <small id="team-help" className="mt-1.5 block text-xs poppins-regular text-[#65758b]">ไม่มีผลกับสิทธิ์ — ทีมขายกำหนดจากเขตขาย</small>
               </Field>
               {canHaveTerritory(user.userRole?.roleId) &&
                 <fieldset disabled={busy || Boolean(message) || Boolean(pendingProfile)}><UserTerritoryPicker value={territoryId} onChange={setTerritoryId} initial={user.territory} /></fieldset>}

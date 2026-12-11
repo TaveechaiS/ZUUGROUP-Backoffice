@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
         'ชื่อ',
         'อีเมล',
         'บทบาท',
-        'ทีม / เขต',
+        'หน่วยงาน',
         'สถานะ',
         'ลบเมื่อ',
         'ลบโดย',
