@@ -3,6 +3,7 @@ import { getCurrentApiUser } from '@/server/auth/current-user';
 import { hasSameOrigin } from '@/server/auth/api-authorization';
 import { CustomerError } from '@/server/validation/customer-error';
 import { CUSTOMER_REQUESTER_ROLES } from '@/config/roles';
+import { isBookScope } from '@/config/project-scope';
 import {
   customerDetail,
   deleteCustomer,
@@ -74,7 +75,9 @@ export async function customerHandler(request: NextRequest, action: Action, id?:
         },
       });
     }
+    // PROJECT_SCOPE=book: only Admin writes customers; other roles read only.
     const requester =
+      !isBookScope() &&
       CUSTOMER_REQUESTER_ROLES.includes(user.userRole.roleId) &&
       ['begin', 'upload', 'status', 'cancel', 'next'].includes(action);
     if (!admin && !requester) throw new CustomerError('ไม่มีสิทธิ์จัดการข้อมูลลูกค้า', 403);

@@ -2,8 +2,20 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { isSessionExpired } from '@/lib/auth/session-expiry';
+import { hiddenByScope } from '@/config/project-scope';
 
 export async function proxy(request: NextRequest) {
+  const pathname = request.nextUrl.pathname;
+  // PROJECT_SCOPE=book (TASK-313): pages and APIs outside the book do not exist.
+  if (hiddenByScope(pathname, request.method)) {
+    if (pathname === '/api' || pathname.startsWith('/api/'))
+      return NextResponse.json(
+        { error: 'ไม่พบข้อมูล' },
+        { status: 404, headers: { 'Cache-Control': 'no-store' } },
+      );
+    // An unmatched route renders app/not-found.tsx with status 404; the browser URL is kept.
+    return NextResponse.rewrite(new URL('/_out-of-scope', request.url));
+  }
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('x-zuu-pathname', request.nextUrl.pathname);
   let response = NextResponse.next({ request: { headers: requestHeaders } });

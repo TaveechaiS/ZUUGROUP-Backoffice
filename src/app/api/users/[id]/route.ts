@@ -8,6 +8,7 @@ import { createSupabaseAdminClient, hasSupabaseAdminKey } from '@/lib/supabase/a
 import { authorizeUserManagement } from '@/server/auth/api-authorization';
 import { getPrismaClient } from '@/server/db/prisma';
 import { userUpdateError } from '@/server/validation/users';
+import { roleSelectable } from '@/config/project-scope';
 import { assignUserTerritory } from '@/server/users/territory';
 import { RecordError } from '@/server/validation/records';
 
@@ -27,7 +28,11 @@ async function mutate(request: NextRequest, context: Context) {
       { status: 400 },
     );
   }
-  const validationError = userUpdateError(body);
+  const validationError =
+    userUpdateError(body) ??
+    (body.action === 'role' && !roleSelectable(String(body.roleId))
+      ? 'บทบาทนี้ไม่เปิดใช้ในขอบเขตระบบนี้'
+      : null);
   if (validationError) return NextResponse.json({ error: validationError }, { status: 400 });
   const action = body.action;
   const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
@@ -118,8 +123,16 @@ async function mutate(request: NextRequest, context: Context) {
     }
     try {
       await prisma.$transaction(async (tx) => {
-        const assignment = 'territoryId' in body ? await assignUserTerritory(tx, id,
-          typeof body.territoryId === 'string' && body.territoryId ? body.territoryId.toLowerCase() : null) : null;
+        const assignment =
+          'territoryId' in body
+            ? await assignUserTerritory(
+                tx,
+                id,
+                typeof body.territoryId === 'string' && body.territoryId
+                  ? body.territoryId.toLowerCase()
+                  : null,
+              )
+            : null;
         await tx.user.update({
           where: { id },
           data: { employeeCode, name, email, team: team || null },
@@ -138,7 +151,13 @@ async function mutate(request: NextRequest, context: Context) {
               team: target.team,
               ...(assignment ? { territoryId: assignment.before } : {}),
             },
-            after: { employeeCode, name, email, team, ...(assignment ? { territoryId: assignment.after } : {}) },
+            after: {
+              employeeCode,
+              name,
+              email,
+              team,
+              ...(assignment ? { territoryId: assignment.after } : {}),
+            },
           },
         });
       });
@@ -154,8 +173,10 @@ async function mutate(request: NextRequest, context: Context) {
             { status: 500 },
           );
       }
-      return NextResponse.json({ error: caught instanceof RecordError ? caught.message : 'บันทึกข้อมูลบัญชีไม่สำเร็จ' },
-        { status: caught instanceof RecordError ? caught.status : 500 });
+      return NextResponse.json(
+        { error: caught instanceof RecordError ? caught.message : 'บันทึกข้อมูลบัญชีไม่สำเร็จ' },
+        { status: caught instanceof RecordError ? caught.status : 500 },
+      );
     }
     return NextResponse.json({ ok: true });
   }
@@ -182,7 +203,9 @@ async function mutate(request: NextRequest, context: Context) {
       if (action === 'delete' || (action === 'role' && body.roleId !== target.userRole.roleId)) {
         await tx.$queryRaw`SELECT id FROM users WHERE id=${id}::uuid FOR UPDATE`;
         const linked = await tx.salesTerritory.count({
-          where: { OR: [{ managerId: id }, { salesId: id }, { salesMembers: { some: { userId: id } } }] },
+          where: {
+            OR: [{ managerId: id }, { salesId: id }, { salesMembers: { some: { userId: id } } }],
+          },
         });
         if (linked) throw new Error('TERRITORY_ASSIGNED');
       }
@@ -279,8 +302,7 @@ async function mutate(request: NextRequest, context: Context) {
     if (caught instanceof Error && caught.message === 'TERRITORY_ASSIGNED') {
       return NextResponse.json(
         {
-          error:
-            'ผู้ใช้งานยังรับผิดชอบเขตอยู่ กรุณาถอนเขตในข้อมูลผู้ใช้งานก่อนลบหรือเปลี่ยนบทบาท',
+          error: 'ผู้ใช้งานยังรับผิดชอบเขตอยู่ กรุณาถอนเขตในข้อมูลผู้ใช้งานก่อนลบหรือเปลี่ยนบทบาท',
         },
         { status: 409 },
       );

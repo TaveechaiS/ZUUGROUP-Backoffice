@@ -7,14 +7,15 @@ import { canSeePage } from '@/config/access';
 
 export default function PurchasingSecondarySidebar({ roleId }: { roleId: string }) {
   const pathname = usePathname();
-  const admin = roleId === 'ADMIN';
   const pages = [
     ...(canSeePage('/purchases', roleId)
       ? [{ href: '/purchases', label: 'รายการใบสั่งซื้อ' }]
       : []),
-    ...(admin ? [{ href: '/purchases/create', label: 'สร้างใบสั่งซื้อ' }] : []),
+    ...(canSeePage('/purchases/create', roleId)
+      ? [{ href: '/purchases/create', label: 'สร้างใบสั่งซื้อ' }]
+      : []),
     ...(canSeePage('/expenses', roleId) ? [{ href: '/expenses', label: 'ค่าใช้จ่าย' }] : []),
-    ...(admin || roleId === 'ACCOUNTING_CFO'
+    ...(canSeePage('/expenses/create', roleId)
       ? [{ href: '/expenses/create', label: 'เพิ่มค่าใช้จ่าย' }]
       : []),
   ];

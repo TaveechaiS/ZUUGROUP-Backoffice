@@ -4,7 +4,7 @@ import UserTerritoryPicker from '@/components/ui/user-territory-picker';
 import { useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { roles, userPath } from '../user-ui';
+import { selectableRoles, userPath } from '../user-ui';
 import { canHaveTerritory } from '@/config/roles';
 import { Post } from '@/service/http';
 import SuccessAlertComponent from '@/components/ui/success-alert-component';
@@ -14,7 +14,8 @@ import { Section } from '@/components/sales/document-ui';
 export default function Page() {
   const router = useRouter();
   const mutationLock = useRef(false);
-  const [roleId, setRoleId] = useState<string>(roles[0][0]);
+  const choices = selectableRoles();
+  const [roleId, setRoleId] = useState<string>(choices[0][0]);
   const [territoryId, setTerritoryId] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -84,7 +85,7 @@ export default function Page() {
                       setTerritoryId('');
                     }}
                   >
-                    {roles.map(([id, name]) => (
+                    {choices.map(([id, name]) => (
                       <option key={id} value={id}>
                         {name}
                       </option>

@@ -3,11 +3,14 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ADMIN_PAGES } from '@/config/navigation';
+import { hiddenByScope } from '@/config/project-scope';
 import SecondarySidebarFrame from '@/components/layout/secondary-sidebar-frame';
 
 export default function ReportSecondarySidebar({ parentHref }: { parentHref: string }) {
   const pathname = usePathname();
-  const pages = ADMIN_PAGES.filter((page) => page.parentHref === parentHref);
+  const pages = ADMIN_PAGES.filter(
+    (page) => page.parentHref === parentHref && !hiddenByScope(page.href),
+  );
   return (
     <SecondarySidebarFrame>
       <nav

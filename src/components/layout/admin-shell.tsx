@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { APP_CONFIG } from '@/config/app';
 import { ADMIN_PAGES, getAdminPage, type AdminPage } from '@/config/navigation';
+import { hiddenByScope } from '@/config/project-scope';
 import { Sidebar } from '@/components/layout/sidebar';
 import ProductSecondarySidebar from '@/components/layout/product-secondary-sidebar';
 import CustomerSecondarySidebar from '@/components/layout/customer-secondary-sidebar';
@@ -72,6 +73,8 @@ export function AdminShell({
     currentPath === '/reports/finance' || currentPath.startsWith('/reports/finance/');
   const inventoryReportSection =
     currentPath === '/reports/inventory' || currentPath.startsWith('/reports/inventory/');
+  // PROJECT_SCOPE=book: the proxy serves not-found here; show it without the module's menus.
+  const outOfScope = hiddenByScope(currentPath);
 
   useEffect(() => {
     const shell = shellRef.current;
@@ -211,27 +214,43 @@ export function AdminShell({
           className={`flex flex-col ${collapsed ? 'min-h-[calc(100vh-144px)]' : 'min-h-[calc(100vh-182px)]'} bg-white md:min-h-[calc(100vh-82px)]`}
         >
           <div className="flex min-w-0 flex-1 flex-col md:flex-row">
-            {productSection && <ProductSecondarySidebar roleId={account?.roleId ?? ''} />}
-            {stockSection && <StockSecondarySidebar roleId={account?.roleId ?? ''} />}
-            {customerSection && <CustomerSecondarySidebar roleId={account?.roleId ?? ''} />}
-            {userSection && account?.roleId === 'ADMIN' && <UserSecondarySidebar />}
-            {promotionSection && <PromotionSecondarySidebar roleId={account?.roleId ?? ''} />}
-            {quoteSection && (
-              <SalesDocumentSecondarySidebar parentHref="/quotes" roleId={account?.roleId ?? ''} />
+            {!outOfScope && (
+              <>
+                {productSection && <ProductSecondarySidebar roleId={account?.roleId ?? ''} />}
+                {stockSection && <StockSecondarySidebar roleId={account?.roleId ?? ''} />}
+                {customerSection && <CustomerSecondarySidebar roleId={account?.roleId ?? ''} />}
+                {userSection && account?.roleId === 'ADMIN' && <UserSecondarySidebar />}
+                {promotionSection && <PromotionSecondarySidebar roleId={account?.roleId ?? ''} />}
+                {quoteSection && (
+                  <SalesDocumentSecondarySidebar
+                    parentHref="/quotes"
+                    roleId={account?.roleId ?? ''}
+                  />
+                )}
+                {orderSection && (
+                  <SalesDocumentSecondarySidebar
+                    parentHref="/orders"
+                    roleId={account?.roleId ?? ''}
+                  />
+                )}
+                {billingSection && (
+                  <SalesDocumentSecondarySidebar
+                    parentHref="/billing"
+                    roleId={account?.roleId ?? ''}
+                  />
+                )}
+                {purchasingSection && <PurchasingSecondarySidebar roleId={account?.roleId ?? ''} />}
+                {salesReportSection && <ReportSecondarySidebar parentHref="/reports/sales" />}
+                {inventoryReportSection && (
+                  <ReportSecondarySidebar parentHref="/reports/inventory" />
+                )}
+                {financeReportSection && <ReportSecondarySidebar parentHref="/reports/finance" />}
+                {settingsSection && account?.roleId === 'ADMIN' && <SettingsSecondarySidebar />}
+              </>
             )}
-            {orderSection && (
-              <SalesDocumentSecondarySidebar parentHref="/orders" roleId={account?.roleId ?? ''} />
-            )}
-            {billingSection && (
-              <SalesDocumentSecondarySidebar parentHref="/billing" roleId={account?.roleId ?? ''} />
-            )}
-            {purchasingSection && <PurchasingSecondarySidebar roleId={account?.roleId ?? ''} />}
-            {salesReportSection && <ReportSecondarySidebar parentHref="/reports/sales" />}
-            {inventoryReportSection && <ReportSecondarySidebar parentHref="/reports/inventory" />}
-            {financeReportSection && <ReportSecondarySidebar parentHref="/reports/finance" />}
-            {settingsSection && account?.roleId === 'ADMIN' && <SettingsSecondarySidebar />}
             <div className="flex min-w-0 flex-1 flex-col">
-              {currentPath === '/' ||
+              {outOfScope ||
+              currentPath === '/' ||
               showProductTable ||
               currentPath === '/products/stock' ||
               currentPath.startsWith('/products/stock/receipts/') ||

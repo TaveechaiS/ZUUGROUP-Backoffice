@@ -10,6 +10,7 @@ import { sold } from '@/server/reports/sales';
 import { uninvoiced } from './admin';
 import type { Dashboard, DashboardExpiringLot, DashboardTask } from '@/types/api/reports';
 import { dashboardSections } from './sections';
+import { hiddenByScope } from '@/config/project-scope';
 
 const QUOTE_PENDING = 'รออนุมัติ';
 const QUOTE_EXPIRY_DAYS = 7;
@@ -324,7 +325,8 @@ export async function dashboardData(actor: Actor): Promise<Dashboard> {
           },
           finance,
           inventory,
-          tasks,
+          // PROJECT_SCOPE=book: no task links to a hidden module.
+          tasks: tasks.filter((task) => !hiddenByScope(task.href)),
           activity: activity.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() })),
         };
       },

@@ -5,7 +5,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { useRouteData } from '@/components/ui/route-data';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { roles, userPath } from '../user-ui';
+import { roles, selectableRoles, userPath } from '../user-ui';
 import { canHaveTerritory } from '@/config/roles';
 import { Update, Delete } from '@/service/http';
 import SuccessAlertComponent from '@/components/ui/success-alert-component';
@@ -325,11 +325,17 @@ export default function Page() {
                     disabled={isSelf}
                     className={`${inputClass} mt-1.5 disabled:opacity-50`}
                   >
-                    {roles.map(([id, name]) => (
-                      <option key={id} value={id}>
-                        {name}
-                      </option>
-                    ))}
+                    {roles
+                      .filter(
+                        ([id]) =>
+                          id === user.userRole?.roleId ||
+                          selectableRoles().some(([choice]) => choice === id),
+                      )
+                      .map(([id, name]) => (
+                        <option key={id} value={id}>
+                          {name}
+                        </option>
+                      ))}
                   </select>
                 </Field>
                 <button
