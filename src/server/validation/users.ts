@@ -7,8 +7,10 @@ export const ROLE_IDS = [
   'ACCOUNTING_CFO',
 ] as const;
 import type { RoleId, UserCreateRequest } from '@/types/api/users';
-import { canHaveTerritory } from '@/config/roles';
 import { uuidPattern } from './products';
+
+/** Roles that may hold a sales territory; mirrors canHaveTerritory in src/config/roles.ts. */
+const TERRITORY_ROLE_IDS: readonly string[] = ['SALES', 'SUPERVISOR', 'MANAGER'];
 
 export function validUserTerritory(value: unknown) {
   return (
@@ -40,7 +42,7 @@ export function userCreateInput(
     !isRoleId(body.roleId) ||
     !passwordIsValid(password) ||
     !validUserTerritory(body.territoryId) ||
-    (Boolean(body.territoryId) && !canHaveTerritory(body.roleId))
+    (Boolean(body.territoryId) && !TERRITORY_ROLE_IDS.includes(body.roleId))
   ) {
     return null;
   }
