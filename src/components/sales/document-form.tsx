@@ -2,6 +2,7 @@
 
 // Shared create/edit form for sales orders (TASK-274) and quotations (TASK-275). Saving goes
 // through the caller so the confirmation dialog, idempotency key and API call stay with each page.
+import NumberInput from '@/components/ui/number-input';
 import { useEffect, useRef, useState } from 'react';
 import { Get } from '@/service/http';
 import type { PromotionPage, PromotionRow } from '@/types/api/promotions';
@@ -233,14 +234,13 @@ export default function DocumentForm({
                       </td>
                       <td className="order-4 min-w-0 md:table-cell md:px-4 md:py-3 md:align-top">
                         <span className="mb-1 block text-xs text-[#65758b] md:hidden">จำนวน</span>
-                        <input
+                        <NumberInput
                           required
-                          type="number"
-                          min="1"
-                          step="1"
+                          kind="count"
+                          positive
                           aria-label={`จำนวน ${index + 1}`}
                           value={line.quantity}
-                          onChange={(event) => setLine(index, { quantity: event.target.value })}
+                          onChange={(quantity) => setLine(index, { quantity })}
                           className={`${inputClass} text-right`}
                         />
                       </td>
@@ -248,13 +248,11 @@ export default function DocumentForm({
                         <span className="mb-1 block text-xs text-[#65758b] md:hidden">
                           ส่วนลด (บาท)
                         </span>
-                        <input
-                          type="number"
-                          min="0"
-                          step="0.01"
+                        <NumberInput
+                          kind="money"
                           aria-label={`ส่วนลด ${index + 1}`}
                           value={line.discount}
-                          onChange={(event) => setLine(index, { discount: event.target.value })}
+                          onChange={(discount) => setLine(index, { discount })}
                           className={`${inputClass} text-right`}
                         />
                       </td>

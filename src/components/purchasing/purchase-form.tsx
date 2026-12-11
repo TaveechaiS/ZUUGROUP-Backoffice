@@ -1,5 +1,6 @@
 'use client';
 
+import NumberInput from '@/components/ui/number-input';
 import { useRef, useState } from 'react';
 import type { ReceiveOptions } from '@/types/api/operations';
 import { CloseIcon } from '@/components/icons/status-icons';
@@ -199,37 +200,32 @@ export default function PurchaseForm({
                         )}
                       </td>
                       <td className="px-4 py-3 align-top">
-                        <input
+                        <NumberInput
                           required
-                          type="number"
-                          min="1"
-                          step="1"
+                          kind="count"
+                          positive
                           aria-label={`จำนวน ${index + 1}`}
                           value={line.quantity}
-                          onChange={(event) => setLine(index, { quantity: event.target.value })}
+                          onChange={(quantity) => setLine(index, { quantity })}
                           className={`${inputClass} text-right`}
                         />
                       </td>
                       <td className="px-4 py-3 align-top">
-                        <input
+                        <NumberInput
                           required
-                          type="number"
-                          min="0"
-                          step="0.01"
+                          kind="money"
                           aria-label={`ต้นทุนต่อหน่วย ${index + 1}`}
                           value={line.unitCost}
-                          onChange={(event) => setLine(index, { unitCost: event.target.value })}
+                          onChange={(unitCost) => setLine(index, { unitCost })}
                           className={`${inputClass} text-right`}
                         />
                       </td>
                       <td className="px-4 py-3 align-top">
-                        <input
-                          type="number"
-                          min="0"
-                          step="0.01"
+                        <NumberInput
+                          kind="money"
                           aria-label={`ส่วนลด ${index + 1}`}
                           value={line.discount}
-                          onChange={(event) => setLine(index, { discount: event.target.value })}
+                          onChange={(discount) => setLine(index, { discount })}
                           className={`${inputClass} text-right`}
                         />
                       </td>

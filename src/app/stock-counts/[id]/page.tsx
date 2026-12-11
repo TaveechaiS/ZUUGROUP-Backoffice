@@ -1,5 +1,6 @@
 'use client';
 
+import NumberInput from '@/components/ui/number-input';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -206,16 +207,14 @@ export default function Page() {
                         </td>
                         <td className={`${cellClass} w-32`}>
                           {editable ? (
-                            <input
-                              type="number"
-                              min="0"
-                              step="1"
+                            <NumberInput
+                              kind="count"
                               aria-label={`จำนวนนับ ${line.productName} ${line.lotNumber}`}
                               value={value.counted}
-                              onChange={(event) =>
+                              onChange={(counted) =>
                                 setDraft((current) => ({
                                   ...current,
-                                  [line.id]: { ...value, counted: event.target.value },
+                                  [line.id]: { ...value, counted },
                                 }))
                               }
                               className={`${inputClass} mt-0 text-right`}

@@ -1,5 +1,14 @@
 # งานที่กำลังทำ
 
+## TASK-316 — preview ส่วนลดโปรโมชันในฟอร์มใบเสนอราคา/คำสั่งซื้อ — 2026-12-11
+
+- PLANNED (OWNER_APPROVED 11 ธ.ค. 2569; เริ่มหลัง TASK-315 commit; ไม่ push/ไม่แก้ schema/migration/.env.local; เขียน DB เฉพาะใน transaction ที่ rollback ของเทสต์): ขอบเขต src/server/promotions/apply.ts (load + compute), src/server/promotions/preview.ts (ใหม่), src/app/api/promotion-preview/route.ts (ใหม่), src/server/quotes/service.ts และ src/server/operations/service.ts (แยกการหาราคาบรรทัด), src/types/api/promotions.ts, src/components/sales/document-form.tsx, src/components/sales/document-ui.tsx, scripts/test-promotion-preview.mjs (ใหม่), scripts/test-book-scope.mjs (เพิ่ม assert), docs/API-CONTRACTS.md. คงกฎ 409 เมื่อไม่ถึงเงื่อนไข. ถ้าเทสต์เดิมของการบันทึกเปลี่ยนผล → หยุดรายงาน ห้ามแก้เทสต์เดิม. ตรวจรับ: preview ตรงกับหลังบันทึก (billDiscount, amount, ของแถม), ไม่มีแถวใหม่/ไม่เปลี่ยน reserved, 401/403, โหมด book ไม่บล็อก preview แต่ยังบล็อก POST /api/promotions.
+
+## TASK-315 — NumberInput แทน type="number" — 2026-12-11
+
+- IMPLEMENTED / WAITING_FOR_UAT (11 ธ.ค. 2569): tsc + eslint ผ่าน, เทสต์ 44 ชุด (รวม test-number-input ใหม่, ข้าม test-linked-operations) ผ่านทั้งโหมดปกติและ book. expense/promotion/purchase form ไม่ได้ format ทั้งไฟล์ (เดิมไม่ผ่าน prettier) — ส่วนที่แก้ผ่าน.
+- เดิม: IN_PROGRESS (OWNER_APPROVED 11 ธ.ค. 2569): ขอบเขต src/lib/number-text.ts (ใหม่), src/components/ui/number-input.tsx (ใหม่), src/app/billing/[id]/page.tsx, src/app/stock-counts/[id]/page.tsx, src/components/expenses/expense-form.tsx, src/components/promotions/promotion-form.tsx, src/components/purchasing/purchase-form.tsx, src/components/sales/document-form.tsx, scripts/test-number-input.mjs (ใหม่). กฎตรวจและข้อความเดิมของฟอร์มคงเดิม; document-form ที่พึ่ง validation ของ browser ใช้ `pattern` แทน `min`. ไม่แก้ข้อมูล PR-2569-0001. ตรวจรับ: lint/tsc/เทสต์ 2 โหมด, ไม่เหลือ type="number" ใน src.
+
 ## TASK-314 — แก้ผล UAT โหมดเล่ม (เมนูว่าง, ชื่อ Sales/Supervisor ประจำเขต, หัวข้อหน้า 404, ป้าย "หน่วยงาน") — 2026-12-11
 
 - ส่วน A IMPLEMENTED / WAITING_FOR_UAT (11 ธ.ค. 2569): tsc + eslint ผ่าน, เทสต์ 43 ชุด (ข้าม test-linked-operations) ผ่านทั้งโหมดปกติ (PROJECT_SCOPE ว่าง) และ book; เพิ่มจากแผน: กันลบเขตนับสมาชิกทุกบทบาทจาก salesMembers แทน salesCount (ซึ่งตอนนี้นับเฉพาะ SALES). ตรวจหน้าจริง (headless Chrome, โหมด book, ดูอย่างเดียว ไม่บันทึก) ด้วย ADMIN/SALES/SUPERVISOR/CEO ผ่านข้อ 2–5; ยังไม่ได้ตรวจโหมดปกติและการกดบันทึกเขต/ผู้ใช้. ส่วน B: สาเหตุ = ค่า 999.99 ถูกบันทึกจริง (โค้ดส่งต่อเป็นข้อความ) น่าจะเกิดจาก input type=number step 0.01 ถูกล้อเมาส์/ลูกศรลด 1 step; รอเจ้าของอนุมัติวิธีแก้. ส่วน C: เสนอแผน preview รออนุมัติ.
