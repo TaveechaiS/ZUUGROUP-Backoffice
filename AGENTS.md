@@ -24,6 +24,8 @@
 
 18. admin-shell แสดง children เฉพาะ path ใน allowlist: หน้าใหม่หรือหน้าที่เปลี่ยน layout ต้องเพิ่ม path ใน admin-shell และเปิดหน้าจริงตรวจก่อนส่ง ไม่พอแค่ build/test ผ่าน (ควรมี test ที่ fail เมื่อ route ไม่อยู่ใน allowlist)
 
+19. ⚠️ **ฐานข้อมูล: ห้ามรัน `prisma migrate dev` หรือ `prisma migrate reset`** (รวม `npm run db:migrate` ซึ่งคือ `migrate dev`) กับฐานข้อมูลของโปรเจกต์นี้ เพราะเมื่อประวัติ migration ไม่ตรงคำสั่งเหล่านี้จะเสนอหรือสั่ง reset ซึ่งลบข้อมูลทั้งหมด **ใช้ `prisma migrate deploy` (`npm run db:deploy`) เท่านั้น** และรัน `prisma migrate status` ก่อน deploy ทุกครั้ง. ห้ามแก้ไฟล์ migration ที่ apply แล้ว; ไฟล์ `prisma/migrations/**/*.sql` ต้องเป็น LF (บังคับด้วย `.gitattributes`) เพราะ Prisma เก็บ checksum ของไฟล์ไว้ใน `_prisma_migrations`
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 
