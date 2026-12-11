@@ -4,8 +4,13 @@
 // through the caller so the confirmation dialog, idempotency key and API call stay with each page.
 import NumberInput from '@/components/ui/number-input';
 import { useEffect, useRef, useState } from 'react';
-import { Get } from '@/service/http';
-import type { PromotionPage, PromotionRow } from '@/types/api/promotions';
+import { Get, HttpError, Post } from '@/service/http';
+import type {
+  PromotionPage,
+  PromotionPreview,
+  PromotionPreviewRequest,
+  PromotionRow,
+} from '@/types/api/promotions';
 import { conditionText, rewardText } from '@/components/promotions/promotion-form';
 import type { OperationOptions } from '@/types/api/operations';
 import { CloseIcon } from '@/components/icons/status-icons';
@@ -39,9 +44,49 @@ const labels: Record<Kind, { name: string; numberHint: string }> = {
   quote: { name: 'ใบเสนอราคา', numberHint: 'QT' },
 };
 const blankLine = (): LineInput => ({ productId: '', quantity: '1', discount: '0' });
+const PREVIEW_DELAY_MS = 400;
+const wholeCount = /^[1-9]\d{0,8}$/;
+const moneyText = /^\d{1,10}(\.\d{1,2})?$/;
+
+// TASK-316: the preview request for the current form, or null while it is still incomplete.
+// Serialised so the effect re-runs only when something the server uses has changed.
+function previewKey(
+  kind: Kind,
+  documentId: string | undefined,
+  customerId: string,
+  promotionId: string,
+  lines: LineInput[],
+) {
+  if (!promotionId || !(customerId || documentId) || !lines.length || lines.length > 50)
+    return null;
+  const ids = lines.map((line) => line.productId);
+  if (ids.some((id) => !id) || new Set(ids).size !== ids.length) return null;
+  if (
+    lines.some((line) => !wholeCount.test(line.quantity) || !moneyText.test(line.discount || '0'))
+  )
+    return null;
+  const body: PromotionPreviewRequest = {
+    kind,
+    ...(documentId ? { documentId } : {}),
+    customerId,
+    promotionId,
+    lines: lines.map((line) => ({
+      productId: line.productId,
+      quantity: Number(line.quantity),
+      discount: line.discount || '0',
+    })),
+  };
+  return JSON.stringify(body);
+}
+type PreviewResult = { key: string; data?: PromotionPreview; message?: string };
+const shortText = (preview: PromotionPreview) =>
+  preview.promotion.minType === 'จำนวน'
+    ? `${Number(preview.shortBy).toLocaleString('th-TH')} ชิ้น`
+    : `${money(preview.shortBy)} บาท`;
 
 export default function DocumentForm({
   kind,
+  documentId,
   options,
   initial,
   busy,
@@ -51,6 +96,8 @@ export default function DocumentForm({
   onCancel,
 }: {
   kind: Kind;
+  /** The saved document being edited: the preview then uses its locked prices and customer. */
+  documentId?: string;
   options: OperationOptions;
   initial?: {
     code: string;
@@ -73,11 +120,17 @@ export default function DocumentForm({
   const [validUntil, setValidUntil] = useState(initial?.validUntil ?? bangkokToday(30));
   const [promotionId, setPromotionId] = useState(initial?.promotionId ?? '');
   const [promotions, setPromotions] = useState<PromotionRow[]>([]);
+  const [promotionsError, setPromotionsError] = useState('');
   useEffect(() => {
     const controller = new AbortController();
     Get<PromotionPage>('/api/promotions?status=ใช้งาน&limit=100', controller.signal)
       .then((response) => setPromotions(response.data))
-      .catch(() => {});
+      .catch((caught: unknown) => {
+        if (controller.signal.aborted) return;
+        setPromotionsError(
+          caught instanceof HttpError ? caught.message : 'โหลดรายการโปรโมชันไม่สำเร็จ',
+        );
+      });
     return () => controller.abort();
   }, []);
   const promotion = promotions.find((item) => item.id === promotionId);
@@ -92,11 +145,46 @@ export default function DocumentForm({
   const customer = options.customers.find((item) => item.id === customerId);
   const product = (id: string) => options.products.find((item) => item.id === id);
   const locked = new Map((initial?.lines ?? []).map((line) => [line.productId, line.unitPrice]));
+  const requestKey = previewKey(kind, documentId, customerId, promotionId, lines);
+  const [previewResult, setPreviewResult] = useState<PreviewResult | null>(null);
+  useEffect(() => {
+    if (!requestKey) return;
+    let current = true;
+    const timer = setTimeout(() => {
+      Post<{ data: PromotionPreview }>('/api/promotion-preview', JSON.parse(requestKey))
+        .then((response) => {
+          if (current) setPreviewResult({ key: requestKey, data: response.data });
+        })
+        .catch((caught: unknown) => {
+          if (!current) return;
+          const known = caught instanceof HttpError && caught.status >= 400 && caught.status < 500;
+          setPreviewResult({
+            key: requestKey,
+            message: known ? caught.message : 'คำนวณส่วนลดไม่สำเร็จ ระบบจะคำนวณอีกครั้งตอนบันทึก',
+          });
+        });
+    }, PREVIEW_DELAY_MS);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [requestKey]);
+  // Only a result for exactly the current form counts; anything older is ignored.
+  const preview = requestKey && previewResult?.key === requestKey ? previewResult : null;
+  const previewPending = Boolean(requestKey) && !preview;
+  const serverPrices = new Map(
+    (preview?.data?.lines ?? []).map((line) => [line.productId, line.unitPrice]),
+  );
   const priced = lines.map((line) => ({
     quantity: Number(line.quantity || 0),
-    unitPrice: locked.get(line.productId) ?? product(line.productId)?.salePrice ?? 0,
+    unitPrice:
+      serverPrices.get(line.productId) ??
+      locked.get(line.productId) ??
+      product(line.productId)?.salePrice ??
+      0,
     discount: line.discount || 0,
   }));
+  const billDiscount = preview?.data?.reached ? preview.data.billDiscount : 0;
   function setLine(index: number, patch: Partial<LineInput>) {
     setLines((current) => current.map((line, i) => (i === index ? { ...line, ...patch } : line)));
     touch();
@@ -291,7 +379,7 @@ export default function DocumentForm({
           >
             + เพิ่มสินค้า
           </button>
-          <Totals lines={priced} />
+          <Totals lines={priced} billDiscount={billDiscount} showBill={Boolean(promotionId)} />
         </Section>
         <Section title="โปรโมชัน" open={Boolean(promotionId)}>
           <label className="block min-w-0">
@@ -315,11 +403,52 @@ export default function DocumentForm({
               ))}
             </select>
           </label>
+          {promotionsError && (
+            <p role="alert" className="mt-3 text-sm poppins-regular text-red-600">
+              โหลดรายการโปรโมชันไม่สำเร็จ: {promotionsError}
+            </p>
+          )}
           {promotion && (
             <p className="mt-3 text-sm text-[#53647c]">
               เงื่อนไข {conditionText(promotion)} จากสินค้าที่ร่วม {promotion.productCount} รายการ →{' '}
-              {rewardText(promotion)}. ระบบตรวจเงื่อนไขและเพิ่มของแถม/ส่วนลดท้ายบิลเมื่อบันทึก
+              {rewardText(promotion)}. ระบบตรวจเงื่อนไขอีกครั้งเมื่อบันทึก
             </p>
+          )}
+          {promotionId && (
+            <div role="status" aria-live="polite" className="mt-3 text-sm poppins-regular">
+              {!requestKey ? (
+                <p className="text-[#65758b]">
+                  เลือกลูกค้าและกรอกสินค้า/จำนวนให้ครบเพื่อดูส่วนลดโปรโมชัน
+                </p>
+              ) : previewPending ? (
+                <p className="text-[#65758b]">กำลังคำนวณส่วนลด…</p>
+              ) : preview?.message ? (
+                <p className="text-red-600">{preview.message}</p>
+              ) : preview?.data && !preview.data.reached ? (
+                <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-700">
+                  <p className="poppins-semibold">
+                    ยังไม่ถึงเงื่อนไข — ถ้าจะบันทึกตอนนี้ต้องเอาโปรโมชันออกก่อน
+                  </p>
+                  <p className="mt-1">ขาดอีก {shortText(preview.data)} จากสินค้าที่ร่วมรายการ</p>
+                </div>
+              ) : preview?.data ? (
+                <div className="rounded-lg border border-green-200 bg-green-50 p-3 text-green-700">
+                  <p className="poppins-semibold">ถึงเงื่อนไขแล้ว</p>
+                  {Number(preview.data.billDiscount) > 0 && (
+                    <p className="mt-1">ส่วนลดท้ายบิล {money(preview.data.billDiscount)} บาท</p>
+                  )}
+                  {preview.data.gifts.length > 0 && (
+                    <ul className="m-0 mt-1 list-disc pl-5">
+                      {preview.data.gifts.map((gift) => (
+                        <li key={gift.productId}>
+                          ของแถม {gift.productName} × {gift.quantity.toLocaleString('th-TH')}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ) : null}
+            </div>
           )}
         </Section>
         <Section title="หมายเหตุ" open={Boolean(initial?.notes)}>

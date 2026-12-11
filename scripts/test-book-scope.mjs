@@ -382,6 +382,12 @@ try {
     for (const method of ['POST', 'PATCH', 'PUT', 'DELETE'])
       assert.equal(hiddenByScope(api, method), true, method + ' ' + api);
   }
+  // TASK-316: the form's promotion preview stays open even though promotion writes are closed.
+  assert.equal(
+    hiddenByScope('/api/promotion-preview', 'POST'),
+    false,
+    'POST /api/promotion-preview',
+  );
   // Still open: Admin's customer create flow, sales/inventory reports, quotes, orders, users.
   for (const api of [
     '/api/customers',

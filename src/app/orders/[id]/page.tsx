@@ -201,6 +201,7 @@ export default function Page() {
             <DocumentForm
               kind="order"
               key={row.updatedAt}
+              documentId={row.id}
               options={options}
               initial={{
                 code: row.code,

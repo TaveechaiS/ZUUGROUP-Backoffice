@@ -241,6 +241,7 @@ export default function Page() {
             <DocumentForm
               kind="quote"
               key={row.updatedAt}
+              documentId={row.id}
               options={options}
               initial={{
                 code: row.code,

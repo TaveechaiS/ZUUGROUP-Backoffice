@@ -36,6 +36,7 @@ import {
 } from '@/server/operations/service';
 import { QUOTE_DISPLAY_STATUSES, QUOTE_VALID_DAYS } from '@/config/quotes';
 import { evaluatePromotion, promotionIdOf } from '@/server/promotions/apply';
+import { linePrice, saleProduct } from '@/server/operations/pricing';
 import type { QuoteLine, QuoteRow } from '@/types/api/quotes';
 import { isSeller, QUOTE_ACTION_ROLES } from '@/config/roles';
 
@@ -74,17 +75,13 @@ async function writeLines(
 ) {
   let total = new Prisma.Decimal(0);
   for (const line of lines) {
-    const product = (
-      await query<{ id: string; name: string; price: string }>(
-        tx,
-        Prisma.sql`SELECT id,name,sale_price::text AS price FROM products WHERE id=${line.productId}::uuid AND deleted_at IS NULL AND status='ACTIVE' FOR KEY SHARE`,
-      )
-    )[0];
-    if (!product) throw new RecordError(400, 'สินค้าไม่พร้อมขาย');
-    const price = new Prisma.Decimal(locked.get(line.productId) ?? product.price),
-      discount = new Prisma.Decimal(line.discount);
-    if (discount.gt(price.mul(line.quantity)))
-      throw new RecordError(400, `ส่วนลด ${product.name} เกินราคารวมของรายการ`);
+    const product = await saleProduct(tx, line.productId, true);
+    const { price, discount } = linePrice(
+      product,
+      line.quantity,
+      locked.get(line.productId),
+      line.discount,
+    );
     await tx.$executeRaw(
       Prisma.sql`INSERT INTO quotation_lines(id,quotation_id,product_id,product_name,quantity,unit_price,discount) VALUES(${randomUUID()}::uuid,${quoteId}::uuid,${product.id}::uuid,${product.name},${line.quantity},${price.toFixed(2)}::numeric,${discount.toFixed(2)}::numeric)`,
     );

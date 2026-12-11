@@ -34,6 +34,7 @@ import type {
 } from '@/types/api/operations';
 import type { OpenPurchaseLine } from '@/types/api/purchasing';
 import { evaluatePromotion, promotionIdOf, type AppliedPromotion } from '@/server/promotions/apply';
+import { linePrice, saleProduct } from '@/server/operations/pricing';
 import { COST_ROLES, isSeller, ORDER_ACTION_ROLES } from '@/config/roles';
 export type Actor = { id: string; roleId: string; name: string };
 export type Tx = Prisma.TransactionClient;
@@ -922,12 +923,7 @@ async function allocate(tx: Tx, orderId: string, lines: AllocationInput[]) {
   for (const input of lines) {
     const warehouseId = input.warehouseId ?? main,
       minimum = input.isGift ? bangkokDay() : saleMinimum;
-    const products = await query<{ id: string; name: string; price: string }>(
-      tx,
-      Prisma.sql`SELECT id,name,sale_price::text AS price FROM products WHERE id=${input.productId}::uuid AND deleted_at IS NULL AND status='ACTIVE' FOR KEY SHARE`,
-    );
-    if (!products[0]) throw new RecordError(400, 'สินค้าไม่พร้อมขาย');
-    const product = products[0];
+    const product = await saleProduct(tx, input.productId, true);
     const lineId = randomUUID();
     const balances = await query<{ lotId: string; quantity: number; reserved: number }>(
       tx,
@@ -940,10 +936,9 @@ async function allocate(tx: Tx, orderId: string, lines: AllocationInput[]) {
           ? `ของแถม ${product.name} ในคลังที่โปรโมชันกำหนดมีไม่พอ`
           : `${product.name} มีจำนวนพร้อมขายไม่พอ ไม่สามารถสร้าง/แก้ Order ได้`,
       );
-    const price = new Prisma.Decimal(input.isGift ? '0' : (input.unitPrice ?? product.price)),
-      discount = new Prisma.Decimal(input.isGift ? '0' : (input.discount ?? '0'));
-    if (discount.gt(price.mul(input.quantity)))
-      throw new RecordError(400, `ส่วนลด ${product.name} เกินราคารวมของรายการ`);
+    const { price, discount } = input.isGift
+      ? { price: new Prisma.Decimal(0), discount: new Prisma.Decimal(0) }
+      : linePrice(product, input.quantity, input.unitPrice, input.discount ?? '0');
     await tx.$executeRaw(
       Prisma.sql`INSERT INTO sales_order_lines(id,order_id,product_id,quantity,unit_price,discount,product_name,is_gift) VALUES(${lineId}::uuid,${orderId}::uuid,${product.id}::uuid,${input.quantity},${price.toFixed(2)}::numeric,${discount.toFixed(2)}::numeric,${product.name},${Boolean(input.isGift)})`,
     );

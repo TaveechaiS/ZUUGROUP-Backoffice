@@ -189,6 +189,7 @@ Import Collection local แล้ว GET รายการlimit10/offset0 แ�
 | PATCH | `/api/promotions/{id}` | `src/app/api/promotions/[id]/route.ts` |
 | DELETE | `/api/promotions/{id}` | `src/app/api/promotions/[id]/route.ts` |
 | GET | `/api/promotions` | `src/app/api/promotions/route.ts` |
+| POST | `/api/promotion-preview` | `src/app/api/promotion-preview/route.ts` |
 | POST | `/api/promotions` | `src/app/api/promotions/route.ts` |
 | GET | `/api/public/masters/{type}/{id}` | `src/app/api/public/masters/[type]/[id]/route.ts` |
 | GET | `/api/public/masters/{type}` | `src/app/api/public/masters/[type]/route.ts` |
@@ -289,3 +290,11 @@ data: `{codeGroupId, sequence (ว่าง=อัตโนมัติ, 1–999
 TASK-266: GET /api/customers รับ licenseStatus กรองผลตรวจใบอนุญาต (ค่า ยังไม่ระบุ = ช่องว่าง) และ include=filters คืน licenseStatuses (ค่าที่มีจริงใน DB, ช่องว่างแสดงเป็น ยังไม่ระบุ).
 
 TASK-271: GET /api/customers?status= รับ ใช้งาน/ระงับ/เลิกค้าขาย/ใบอนุญาตหมดอายุ/ใบอนุญาตใกล้หมดอายุ; ตรงกับป้ายเดียวในตาราง (ลำดับ ลบแล้ว → ระงับ/เลิกค้าขาย → ใบอนุญาตหมดอายุ (วันหมด < วันนี้ Asia/Bangkok) → ใกล้หมด (≤30 วัน) → ใช้งาน). ใช้งาน = ลูกค้าใช้งานที่ใบอนุญาตไม่หมด/ไม่ใกล้หมด. licenseStatus ยังรองรับใน API แต่หน้าเว็บไม่ใช้แล้ว.
+
+## TASK-316 — preview โปรโมชันในฟอร์มใบเสนอราคา/คำสั่งซื้อ (11 ธันวาคม 2569)
+
+| Method | Path | สิทธิ์ | หมายเหตุ |
+|---|---|---|---|
+| POST | `/api/promotion-preview` body `{kind:"quote"\|"order",documentId?,customerId,promotionId,lines:[{productId,quantity,discount}]}` | login + same origin; บทบาทตาม `QUOTE_ACTION_ROLES`/`ORDER_ACTION_ROLES` ของ create (ไม่มี documentId) หรือ edit (มี documentId); Sales/Supervisor เฉพาะลูกค้าในเขต (create) หรือเอกสารที่สร้างเอง (edit) | 200 `{data:PromotionPreview}` (`src/types/api/promotions.ts`) |
+
+คำนวณใน transaction แบบ read only ด้วยกฎราคาเดียวกับการบันทึก (`src/server/operations/pricing.ts`: ราคาเดิมของสินค้าที่อยู่ในเอกสารแล้ว มิฉะนั้นราคาขายปัจจุบัน; ส่วนลดบรรทัดเกินราคารวม 400) และเงื่อนไขโปรโมชันเดียวกับ `evaluatePromotion` (`computePromotion` ใน `src/server/promotions/apply.ts`). ไม่ล็อก ไม่จองสต็อก ไม่เขียนข้อมูล ไม่ตรวจสต็อกของแถม. ไม่ถึงเงื่อนไขตอบ 200 `reached:false`, `shortBy` (บาทหรือชิ้นที่ขาด) และ `billDiscount:"0.00"` — แต่การบันทึกยังตอบ 409 เหมือนเดิม. โปรโมชันไม่พบ 400, นอกช่วงใช้งาน 409, เอกสารไม่พบ 404. ไม่อยู่ใต้ `/api/promotions` จึงไม่ถูกปิดในโหมด `PROJECT_SCOPE=book`.
