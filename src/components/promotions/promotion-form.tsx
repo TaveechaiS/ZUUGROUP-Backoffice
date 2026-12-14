@@ -1,5 +1,6 @@
 'use client';
 
+import NumberInput from '@/components/ui/number-input';
 import { useRef, useState } from 'react';
 import type { ReceiveOptions } from '@/types/api/operations';
 import type { PromotionRow } from '@/types/api/promotions';
@@ -249,12 +250,11 @@ export default function PromotionForm({
                 text={values.minType === 'จำนวน' ? 'จำนวนขั้นต่ำ' : 'ยอดขั้นต่ำ (บาท)'}
                 required
               />
-              <input
-                type="number"
-                min={values.minType === 'จำนวน' ? '1' : '0.01'}
-                step={values.minType === 'จำนวน' ? '1' : '0.01'}
+              <NumberInput
+                kind={values.minType === 'จำนวน' ? 'count' : 'money'}
+                positive
                 value={values.minValue}
-                onChange={(event) => set('minValue', event.target.value)}
+                onChange={(minValue) => set('minValue', minValue)}
                 className={`${inputClass} text-right`}
               />
             </label>
@@ -332,13 +332,11 @@ export default function PromotionForm({
                   text={values.rewardType === 'ส่วนลด%' ? 'ส่วนลด (%)' : 'ส่วนลด (บาท)'}
                   required
                 />
-                <input
-                  type="number"
-                  min="0.01"
-                  max={values.rewardType === 'ส่วนลด%' ? '100' : undefined}
-                  step="0.01"
+                <NumberInput
+                  kind="money"
+                  positive
                   value={values.discountValue}
-                  onChange={(event) => set('discountValue', event.target.value)}
+                  onChange={(discountValue) => set('discountValue', discountValue)}
                   className={`${inputClass} text-right`}
                 />
               </label>
@@ -398,13 +396,12 @@ export default function PromotionForm({
                             )}
                           </td>
                           <td className="px-4 py-3 align-top">
-                            <input
-                              type="number"
-                              min="1"
-                              step="1"
+                            <NumberInput
+                              kind="count"
+                              positive
                               aria-label={`จำนวนของแถม ${index + 1}`}
                               value={gift.quantity}
-                              onChange={(event) => update({ quantity: event.target.value })}
+                              onChange={(quantity) => update({ quantity })}
                               className={`${inputClass} text-right`}
                             />
                           </td>

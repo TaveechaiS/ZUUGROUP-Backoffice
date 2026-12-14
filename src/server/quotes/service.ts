@@ -36,7 +36,9 @@ import {
 } from '@/server/operations/service';
 import { QUOTE_DISPLAY_STATUSES, QUOTE_VALID_DAYS } from '@/config/quotes';
 import { evaluatePromotion, promotionIdOf } from '@/server/promotions/apply';
+import { linePrice, saleProduct } from '@/server/operations/pricing';
 import type { QuoteLine, QuoteRow } from '@/types/api/quotes';
+import { isSeller, QUOTE_ACTION_ROLES } from '@/config/roles';
 
 const Q = {
   pending: 'รออนุมัติ',
@@ -47,11 +49,11 @@ const Q = {
 } as const;
 const open: string[] = [Q.pending, Q.returned, Q.approved];
 
-const quoteFrom = Prisma.sql`quotations q LEFT JOIN customers c ON c.id=q.customer_id LEFT JOIN sales_territories t ON t.id=q.territory_id LEFT JOIN users m ON m.id=t.manager_id LEFT JOIN LATERAL (SELECT string_agg(u.name,', ' ORDER BY u.name,u.id) AS name FROM sales_territory_sales member JOIN users u ON u.id=member.user_id WHERE member.territory_id=t.id) s ON true LEFT JOIN users creator ON creator.id=q.created_by_id LEFT JOIN users approver ON approver.id=q.approved_by_id LEFT JOIN sales_orders so ON so.quotation_id=q.id`;
+const quoteFrom = Prisma.sql`quotations q LEFT JOIN customers c ON c.id=q.customer_id LEFT JOIN sales_territories t ON t.id=q.territory_id LEFT JOIN users m ON m.id=t.manager_id LEFT JOIN LATERAL (SELECT string_agg(u.name,', ' ORDER BY u.name,u.id) FILTER (WHERE r.role_id='SALES') AS name,string_agg(u.name,', ' ORDER BY u.name,u.id) FILTER (WHERE r.role_id='SUPERVISOR') AS supervisor FROM sales_territory_sales member JOIN users u ON u.id=member.user_id LEFT JOIN user_roles r ON r.user_id=u.id WHERE member.territory_id=t.id) s ON true LEFT JOIN users creator ON creator.id=q.created_by_id LEFT JOIN users approver ON approver.id=q.approved_by_id LEFT JOIN sales_orders so ON so.quotation_id=q.id`;
 const displayStatus = (today: string) =>
   Prisma.sql`CASE WHEN q.workflow_managed AND q.status IN (${Prisma.join(open)}) AND so.id IS NULL AND q.valid_until<${today}::date THEN 'หมดอายุ' ELSE q.status END`;
 const quoteSelect = (today: string) =>
-  Prisma.sql`q.id,q.code,q.status,${displayStatus(today)} AS "displayStatus",q.customer_id AS "customerId",COALESCE(c.code,'') AS "customerCode",COALESCE(c.name,q.name,'-') AS "customerName",COALESCE(t.name,'-') AS "territoryName",COALESCE(s.name,'-') AS "salesName",COALESCE(m.name,'-') AS "managerName",COALESCE(creator.name,q.owner) AS "createdByName",q.created_by_id AS "createdById",COALESCE(approver.name,'-') AS "approvedByName",q.return_reason AS "returnReason",q.notes,COALESCE(q.amount,0)::text AS amount,q.valid_until::text AS "validUntil",q.created_at AS "createdAt",q.updated_at AS "updatedAt",q.workflow_managed AS "workflowManaged",so.id AS "orderId",so.code AS "orderCode",q.promotion_id AS "promotionId",q.promotion_snapshot AS "promotion",q.bill_discount::text AS "billDiscount"`;
+  Prisma.sql`q.id,q.code,q.status,${displayStatus(today)} AS "displayStatus",q.customer_id AS "customerId",COALESCE(c.code,'') AS "customerCode",COALESCE(c.name,q.name,'-') AS "customerName",COALESCE(t.name,'-') AS "territoryName",COALESCE(s.name,'-') AS "salesName",COALESCE(s.supervisor,'-') AS "supervisorName",COALESCE(m.name,'-') AS "managerName",COALESCE(creator.name,q.owner) AS "createdByName",q.created_by_id AS "createdById",COALESCE(approver.name,'-') AS "approvedByName",q.return_reason AS "returnReason",q.notes,COALESCE(q.amount,0)::text AS amount,q.valid_until::text AS "validUntil",q.created_at AS "createdAt",q.updated_at AS "updatedAt",q.workflow_managed AS "workflowManaged",so.id AS "orderId",so.code AS "orderCode",q.promotion_id AS "promotionId",q.promotion_snapshot AS "promotion",q.bill_discount::text AS "billDiscount"`;
 
 function validUntil(value: unknown) {
   if (value === undefined || value === null || value === '')
@@ -73,17 +75,13 @@ async function writeLines(
 ) {
   let total = new Prisma.Decimal(0);
   for (const line of lines) {
-    const product = (
-      await query<{ id: string; name: string; price: string }>(
-        tx,
-        Prisma.sql`SELECT id,name,sale_price::text AS price FROM products WHERE id=${line.productId}::uuid AND deleted_at IS NULL AND status='ACTIVE' FOR KEY SHARE`,
-      )
-    )[0];
-    if (!product) throw new RecordError(400, 'สินค้าไม่พร้อมขาย');
-    const price = new Prisma.Decimal(locked.get(line.productId) ?? product.price),
-      discount = new Prisma.Decimal(line.discount);
-    if (discount.gt(price.mul(line.quantity)))
-      throw new RecordError(400, `ส่วนลด ${product.name} เกินราคารวมของรายการ`);
+    const product = await saleProduct(tx, line.productId, true);
+    const { price, discount } = linePrice(
+      product,
+      line.quantity,
+      locked.get(line.productId),
+      line.discount,
+    );
     await tx.$executeRaw(
       Prisma.sql`INSERT INTO quotation_lines(id,quotation_id,product_id,product_name,quantity,unit_price,discount) VALUES(${randomUUID()}::uuid,${quoteId}::uuid,${product.id}::uuid,${product.name},${line.quantity},${price.toFixed(2)}::numeric,${discount.toFixed(2)}::numeric)`,
     );
@@ -123,16 +121,7 @@ async function applyQuotePromotion(
 export async function quoteWrite(actor: Actor, raw: unknown, quoteId?: string) {
   const b = object(raw),
     action = quoteId ? str(b.action, 'คำสั่ง') : 'create';
-  const roles: Record<string, string[]> = {
-    create: ['SALES', 'ADMIN'],
-    edit: ['SALES', 'MANAGER', 'ADMIN'],
-    approve: ['MANAGER'],
-    reject: ['MANAGER'],
-    return: ['MANAGER', 'ADMIN'],
-    cancel: ['SALES', 'MANAGER', 'ADMIN'],
-    convert: ['SALES', 'ADMIN'],
-  };
-  allow(actor, roles[action] ?? []);
+  allow(actor, QUOTE_ACTION_ROLES[action] ?? []);
   return command(actor, b, `quotes.${action}`, async (tx) => {
     const today = bangkokDay();
     if (action === 'create') {
@@ -193,7 +182,7 @@ export async function quoteWrite(actor: Actor, raw: unknown, quoteId?: string) {
     if (!open.includes(before.status))
       throw new RecordError(409, 'ใบเสนอราคาไม่อนุมัติหรือยกเลิกแล้ว');
     const isCreator = before.createdById === actor.id;
-    if (actor.roleId === 'SALES' && !isCreator)
+    if (isSeller(actor.roleId) && !isCreator)
       throw new RecordError(403, 'Sales ดำเนินการได้เฉพาะใบที่สร้างเอง');
     const expired = (before.validUntil ?? '') < today;
     const setStatus = (status: string, extra = Prisma.empty) =>
@@ -202,7 +191,7 @@ export async function quoteWrite(actor: Actor, raw: unknown, quoteId?: string) {
       );
 
     if (action === 'edit') {
-      if (actor.roleId === 'SALES' && before.status === Q.approved)
+      if (isSeller(actor.roleId) && before.status === Q.approved)
         throw new RecordError(409, 'ใบเสนอราคาอนุมัติแล้ว ต้องส่งกลับก่อนแก้');
       const lines = requestedLines(b.lines);
       const oldLines = await query<{ productId: string; unitPrice: string }>(

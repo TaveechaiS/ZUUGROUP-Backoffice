@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { APP_CONFIG } from '@/config/app';
 import { ADMIN_PAGES, getAdminPage, type AdminPage } from '@/config/navigation';
+import { hiddenByScope } from '@/config/project-scope';
 import { Sidebar } from '@/components/layout/sidebar';
 import ProductSecondarySidebar from '@/components/layout/product-secondary-sidebar';
 import CustomerSecondarySidebar from '@/components/layout/customer-secondary-sidebar';
@@ -72,6 +73,8 @@ export function AdminShell({
     currentPath === '/reports/finance' || currentPath.startsWith('/reports/finance/');
   const inventoryReportSection =
     currentPath === '/reports/inventory' || currentPath.startsWith('/reports/inventory/');
+  // PROJECT_SCOPE=book: the proxy serves not-found here; show it without the module's menus.
+  const outOfScope = hiddenByScope(currentPath);
 
   useEffect(() => {
     const shell = shellRef.current;
@@ -116,35 +119,37 @@ export function AdminShell({
           <header className="relative flex min-h-20 items-center justify-between gap-3 border-b border-[#d7e3f0] bg-blue-50 px-4 py-2.5 md:min-h-18 md:gap-6 md:rounded-tl-[25px] md:px-7.5 md:py-0">
             <div className="min-w-0 flex-1">
               <h1 className="m-0 break-words text-lg leading-[1.35] poppins-bold text-[#111827] md:text-xl">
-                {stockSection
-                  ? 'สต็อก'
-                  : productSection
-                    ? 'สินค้า'
-                    : customerSection
-                      ? 'ลูกค้า'
-                      : userSection
-                        ? 'ผู้ใช้งาน'
-                        : territorySection
-                          ? 'ตั้งค่าระบบ'
-                          : promotionSection
-                            ? 'โปรโมชัน & ของแถม'
-                            : salesReportSection
-                              ? 'รายงานยอดขาย'
-                              : inventoryReportSection
-                                ? 'รายงานคลังสินค้า'
-                                : financeReportSection
-                                  ? 'รายงานการเงิน'
-                                  : quoteSection
-                                    ? 'ใบเสนอราคา'
-                                    : orderSection
-                                      ? 'คำสั่งซื้อ'
-                                      : billingSection
-                                        ? 'วางบิล & ลูกหนี้'
-                                        : purchasingSection
-                                          ? 'จัดซื้อ & ค่าใช้จ่าย'
-                                          : settingsSection
-                                            ? 'ตั้งค่าระบบ'
-                                            : page.label}
+                {outOfScope
+                  ? 'ไม่พบข้อมูล'
+                  : stockSection
+                    ? 'สต็อก'
+                    : productSection
+                      ? 'สินค้า'
+                      : customerSection
+                        ? 'ลูกค้า'
+                        : userSection
+                          ? 'ผู้ใช้งาน'
+                          : territorySection
+                            ? 'ตั้งค่าระบบ'
+                            : promotionSection
+                              ? 'โปรโมชัน & ของแถม'
+                              : salesReportSection
+                                ? 'รายงานยอดขาย'
+                                : inventoryReportSection
+                                  ? 'รายงานคลังสินค้า'
+                                  : financeReportSection
+                                    ? 'รายงานการเงิน'
+                                    : quoteSection
+                                      ? 'ใบเสนอราคา'
+                                      : orderSection
+                                        ? 'คำสั่งซื้อ'
+                                        : billingSection
+                                          ? 'วางบิล & ลูกหนี้'
+                                          : purchasingSection
+                                            ? 'จัดซื้อ & ค่าใช้จ่าย'
+                                            : settingsSection
+                                              ? 'ตั้งค่าระบบ'
+                                              : page.label}
               </h1>
             </div>
             <div className="flex shrink-0 items-center gap-1.5 text-xs text-[#59677e] md:gap-5">
@@ -211,27 +216,43 @@ export function AdminShell({
           className={`flex flex-col ${collapsed ? 'min-h-[calc(100vh-144px)]' : 'min-h-[calc(100vh-182px)]'} bg-white md:min-h-[calc(100vh-82px)]`}
         >
           <div className="flex min-w-0 flex-1 flex-col md:flex-row">
-            {productSection && <ProductSecondarySidebar roleId={account?.roleId ?? ''} />}
-            {stockSection && <StockSecondarySidebar roleId={account?.roleId ?? ''} />}
-            {customerSection && <CustomerSecondarySidebar roleId={account?.roleId ?? ''} />}
-            {userSection && account?.roleId === 'ADMIN' && <UserSecondarySidebar />}
-            {promotionSection && <PromotionSecondarySidebar roleId={account?.roleId ?? ''} />}
-            {quoteSection && (
-              <SalesDocumentSecondarySidebar parentHref="/quotes" roleId={account?.roleId ?? ''} />
+            {!outOfScope && (
+              <>
+                {productSection && <ProductSecondarySidebar roleId={account?.roleId ?? ''} />}
+                {stockSection && <StockSecondarySidebar roleId={account?.roleId ?? ''} />}
+                {customerSection && <CustomerSecondarySidebar roleId={account?.roleId ?? ''} />}
+                {userSection && account?.roleId === 'ADMIN' && <UserSecondarySidebar />}
+                {promotionSection && <PromotionSecondarySidebar roleId={account?.roleId ?? ''} />}
+                {quoteSection && (
+                  <SalesDocumentSecondarySidebar
+                    parentHref="/quotes"
+                    roleId={account?.roleId ?? ''}
+                  />
+                )}
+                {orderSection && (
+                  <SalesDocumentSecondarySidebar
+                    parentHref="/orders"
+                    roleId={account?.roleId ?? ''}
+                  />
+                )}
+                {billingSection && (
+                  <SalesDocumentSecondarySidebar
+                    parentHref="/billing"
+                    roleId={account?.roleId ?? ''}
+                  />
+                )}
+                {purchasingSection && <PurchasingSecondarySidebar roleId={account?.roleId ?? ''} />}
+                {salesReportSection && <ReportSecondarySidebar parentHref="/reports/sales" />}
+                {inventoryReportSection && (
+                  <ReportSecondarySidebar parentHref="/reports/inventory" />
+                )}
+                {financeReportSection && <ReportSecondarySidebar parentHref="/reports/finance" />}
+                {settingsSection && account?.roleId === 'ADMIN' && <SettingsSecondarySidebar />}
+              </>
             )}
-            {orderSection && (
-              <SalesDocumentSecondarySidebar parentHref="/orders" roleId={account?.roleId ?? ''} />
-            )}
-            {billingSection && (
-              <SalesDocumentSecondarySidebar parentHref="/billing" roleId={account?.roleId ?? ''} />
-            )}
-            {purchasingSection && <PurchasingSecondarySidebar roleId={account?.roleId ?? ''} />}
-            {salesReportSection && <ReportSecondarySidebar parentHref="/reports/sales" />}
-            {inventoryReportSection && <ReportSecondarySidebar parentHref="/reports/inventory" />}
-            {financeReportSection && <ReportSecondarySidebar parentHref="/reports/finance" />}
-            {settingsSection && account?.roleId === 'ADMIN' && <SettingsSecondarySidebar />}
             <div className="flex min-w-0 flex-1 flex-col">
-              {currentPath === '/' ||
+              {outOfScope ||
+              currentPath === '/' ||
               showProductTable ||
               currentPath === '/products/stock' ||
               currentPath.startsWith('/products/stock/receipts/') ||

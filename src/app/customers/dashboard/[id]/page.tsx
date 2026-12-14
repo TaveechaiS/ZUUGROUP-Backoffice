@@ -12,6 +12,7 @@ import NotFoundComponent from '@/components/ui/not-found-component';
 import SuccessAlertComponent from '@/components/ui/success-alert-component';
 import ConfirmationDialog from '@/components/ui/confirmation-dialog';
 import FollowUpForm, { type FollowUpDraft } from '@/components/follow-ups/follow-up-form';
+import { isSeller } from '@/config/roles';
 import {
   Item,
   Section,
@@ -132,7 +133,7 @@ export default function Page() {
     row &&
     row.savedStatus === 'รอติดตาม' &&
     (['ADMIN', 'MANAGER'].includes(actor.roleId) ||
-      (actor.roleId === 'SALES' && row.createdById === actor.id));
+      (isSeller(actor.roleId) && row.createdById === actor.id));
 
   return (
     <section

@@ -1,5 +1,6 @@
 'use client';
 
+import NumberInput from '@/components/ui/number-input';
 import { useRef, useState } from 'react';
 import {
   DateInput,
@@ -126,12 +127,11 @@ export default function ExpenseForm({
             </label>
             <label className="min-w-0">
               <FieldLabel text="จำนวนเงิน (รวม VAT)" required />
-              <input
-                type="number"
-                min="0.01"
-                step="0.01"
+              <NumberInput
+                kind="money"
+                positive
                 value={values.amount}
-                onChange={(event) => set('amount', event.target.value)}
+                onChange={(amount) => set('amount', amount)}
                 className={`${inputClass} text-right`}
               />
             </label>

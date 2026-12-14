@@ -1,3 +1,5 @@
+import { BOOK_PAGE_ROLES, hiddenByScope, isBookScope } from './project-scope';
+
 export const PAGE_ROLES: Record<string, string[]> = {
   '/users': ['ADMIN'],
   '/audit-logs': ['ADMIN'],
@@ -14,15 +16,17 @@ export const PAGE_ROLES: Record<string, string[]> = {
   '/customers/groups/create': ['ADMIN'],
   '/customers/territories/create': ['ADMIN'],
   '/billing/create': ['ADMIN', 'ACCOUNTING_CFO'],
-  '/quotes/create': ['ADMIN', 'SALES'],
-  '/customers/create': ['ADMIN', 'SALES', 'MANAGER'],
-  '/customers/requests': ['ADMIN', 'SALES', 'MANAGER'],
-  '/customers/dashboard/create': ['ADMIN', 'SALES', 'MANAGER'],
-  '/orders/create': ['ADMIN', 'SALES'],
+  '/quotes/create': ['ADMIN', 'SALES', 'SUPERVISOR'],
+  '/customers/create': ['ADMIN', 'SALES', 'SUPERVISOR', 'MANAGER'],
+  '/customers/requests': ['ADMIN', 'SALES', 'SUPERVISOR', 'MANAGER'],
+  '/customers/dashboard/create': ['ADMIN', 'SALES', 'SUPERVISOR', 'MANAGER'],
+  '/orders/create': ['ADMIN', 'SALES', 'SUPERVISOR'],
 };
 
 export function canSeePage(href: string, roleId: string) {
-  const rule = Object.entries(PAGE_ROLES)
+  if (hiddenByScope(href)) return false;
+  const rules = isBookScope() ? { ...PAGE_ROLES, ...BOOK_PAGE_ROLES } : PAGE_ROLES;
+  const rule = Object.entries(rules)
     .filter(([prefix]) => href === prefix || href.startsWith(prefix + '/'))
     .sort((a, b) => b[0].length - a[0].length)[0];
   return !rule || rule[1].includes(roleId);

@@ -6,6 +6,7 @@ import { authorizeUserManagement } from '@/server/auth/api-authorization';
 import { getPrismaClient } from '@/server/db/prisma';
 import { paginatedUsers } from '@/server/users/service';
 import { userCreateInput } from '@/server/validation/users';
+import { roleSelectable } from '@/config/project-scope';
 import { PaginationError } from '@/server/pagination';
 import { RecordError } from '@/server/validation/records';
 import { assignUserTerritory } from '@/server/users/territory';
@@ -69,6 +70,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'ข้อมูลไม่ถูกต้อง' }, { status: 400 });
   }
   const input = userCreateInput(body);
+  if (input && !roleSelectable(input.roleId))
+    return NextResponse.json({ error: 'บทบาทนี้ไม่เปิดใช้ในขอบเขตระบบนี้' }, { status: 400 });
   if (!input)
     return NextResponse.json(
       { error: 'กรุณากรอกข้อมูลให้ครบและตั้งรหัสผ่านอย่างน้อย 8 ตัวอักษร' },
@@ -118,7 +121,13 @@ export async function POST(request: NextRequest) {
           actorRole: 'ADMIN',
           action: 'USER_CREATED',
           requestId: randomUUID(),
-          after: { employeeCode, email, roleId, status: 'ACTIVE', territoryId: territoryId ?? null },
+          after: {
+            employeeCode,
+            email,
+            roleId,
+            status: 'ACTIVE',
+            territoryId: territoryId ?? null,
+          },
         },
       });
     });
@@ -128,7 +137,9 @@ export async function POST(request: NextRequest) {
       {
         error: cleanup.error
           ? 'บันทึกผู้ใช้ไม่สำเร็จและต้องให้เจ้าของโครงการตรวจบัญชี Auth ที่ค้างอยู่'
-          : caught instanceof RecordError ? caught.message : 'บันทึกผู้ใช้ไม่สำเร็จ กรุณาลองอีกครั้ง',
+          : caught instanceof RecordError
+            ? caught.message
+            : 'บันทึกผู้ใช้ไม่สำเร็จ กรุณาลองอีกครั้ง',
       },
       { status: !cleanup.error && caught instanceof RecordError ? caught.status : 500 },
     );

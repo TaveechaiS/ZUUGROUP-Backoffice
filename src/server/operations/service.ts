@@ -34,10 +34,12 @@ import type {
 } from '@/types/api/operations';
 import type { OpenPurchaseLine } from '@/types/api/purchasing';
 import { evaluatePromotion, promotionIdOf, type AppliedPromotion } from '@/server/promotions/apply';
+import { linePrice, saleProduct } from '@/server/operations/pricing';
+import { COST_ROLES, isSeller, ORDER_ACTION_ROLES } from '@/config/roles';
 export type Actor = { id: string; roleId: string; name: string };
 export type Tx = Prisma.TransactionClient;
 type Policy = { saleMonths: number; donationMonths: number; warningDays: number };
-export const seesCost = (actor: Actor) => ['ADMIN', 'ACCOUNTING_CFO'].includes(actor.roleId);
+export const seesCost = (actor: Actor) => COST_ROLES.includes(actor.roleId);
 export const query = <T>(tx: Tx, sql: Prisma.Sql) => tx.$queryRaw<T[]>(sql);
 function receiptPrefix() {
   const year =
@@ -921,12 +923,7 @@ async function allocate(tx: Tx, orderId: string, lines: AllocationInput[]) {
   for (const input of lines) {
     const warehouseId = input.warehouseId ?? main,
       minimum = input.isGift ? bangkokDay() : saleMinimum;
-    const products = await query<{ id: string; name: string; price: string }>(
-      tx,
-      Prisma.sql`SELECT id,name,sale_price::text AS price FROM products WHERE id=${input.productId}::uuid AND deleted_at IS NULL AND status='ACTIVE' FOR KEY SHARE`,
-    );
-    if (!products[0]) throw new RecordError(400, 'สินค้าไม่พร้อมขาย');
-    const product = products[0];
+    const product = await saleProduct(tx, input.productId, true);
     const lineId = randomUUID();
     const balances = await query<{ lotId: string; quantity: number; reserved: number }>(
       tx,
@@ -939,10 +936,9 @@ async function allocate(tx: Tx, orderId: string, lines: AllocationInput[]) {
           ? `ของแถม ${product.name} ในคลังที่โปรโมชันกำหนดมีไม่พอ`
           : `${product.name} มีจำนวนพร้อมขายไม่พอ ไม่สามารถสร้าง/แก้ Order ได้`,
       );
-    const price = new Prisma.Decimal(input.isGift ? '0' : (input.unitPrice ?? product.price)),
-      discount = new Prisma.Decimal(input.isGift ? '0' : (input.discount ?? '0'));
-    if (discount.gt(price.mul(input.quantity)))
-      throw new RecordError(400, `ส่วนลด ${product.name} เกินราคารวมของรายการ`);
+    const { price, discount } = input.isGift
+      ? { price: new Prisma.Decimal(0), discount: new Prisma.Decimal(0) }
+      : linePrice(product, input.quantity, input.unitPrice, input.discount ?? '0');
     await tx.$executeRaw(
       Prisma.sql`INSERT INTO sales_order_lines(id,order_id,product_id,quantity,unit_price,discount,product_name,is_gift) VALUES(${lineId}::uuid,${orderId}::uuid,${product.id}::uuid,${input.quantity},${price.toFixed(2)}::numeric,${discount.toFixed(2)}::numeric,${product.name},${Boolean(input.isGift)})`,
     );
@@ -1052,15 +1048,7 @@ export async function createOrder(
 export async function orderWrite(actor: Actor, raw: unknown, orderId?: string) {
   const b = object(raw),
     action = orderId ? str(b.action, 'คำสั่ง') : 'create';
-  const roles: Record<string, string[]> = {
-    create: ['SALES', 'ADMIN'],
-    edit: ['SALES', 'MANAGER', 'ADMIN'],
-    approve: ['MANAGER'],
-    return: ['MANAGER', 'ADMIN'],
-    complete: ['ADMIN'],
-    cancel: ['SALES', 'MANAGER', 'ADMIN'],
-  };
-  allow(actor, roles[action] ?? []);
+  allow(actor, ORDER_ACTION_ROLES[action] ?? []);
   return command(actor, b, `orders.${action}`, async (tx) => {
     if (action === 'create')
       return {
@@ -1095,7 +1083,7 @@ export async function orderWrite(actor: Actor, raw: unknown, orderId?: string) {
       throw new RecordError(409, 'เอกสารถูกเปลี่ยนแล้ว กรุณาโหลดใหม่');
     if ([S.completed, S.cancelled].includes(before.status as typeof S.completed))
       throw new RecordError(409, 'เอกสารเสร็จสิ้นหรือยกเลิกแล้ว');
-    if (actor.roleId === 'SALES' && before.createdById !== actor.id)
+    if (isSeller(actor.roleId) && before.createdById !== actor.id)
       throw new RecordError(403, 'Sales แก้ได้เฉพาะเอกสารที่สร้างเอง');
     const oldLines = await query<{ productId: string; unitPrice: string }>(
       tx,
@@ -1115,7 +1103,7 @@ export async function orderWrite(actor: Actor, raw: unknown, orderId?: string) {
     );
     if (action === 'edit') {
       if (
-        actor.roleId === 'SALES' &&
+        isSeller(actor.roleId) &&
         ![S.pending, S.returned].includes(before.status as typeof S.pending)
       )
         throw new RecordError(409, 'เอกสารอนุมัติแล้ว ต้องส่งกลับก่อนแก้');
@@ -1222,8 +1210,8 @@ export async function orderWrite(actor: Actor, raw: unknown, orderId?: string) {
     throw new RecordError(400, 'คำสั่งไม่ถูกต้อง');
   });
 }
-const orderSelect = Prisma.sql`o.id,o.code,o.name,o.status,o.customer_id AS "customerId",COALESCE(c.name,'-') AS "customerName",COALESCE(t.name,'-') AS "territoryName",COALESCE(m.name,'-') AS "managerName",COALESCE(s.name,'-') AS "salesName",COALESCE(creator.name,o.owner) AS "createdByName",o.created_by_id AS "createdById",COALESCE(approver.name,'-') AS "approvedByName",COALESCE(finisher.name,'-') AS "completedByName",o.return_reason AS "returnReason",o.notes,COALESCE(o.amount,0)::text AS amount,o.created_at AS "createdAt",o.updated_at AS "updatedAt",o.workflow_managed AS "workflowManaged",o.quotation_id AS "quotationId",(SELECT q.code FROM quotations q WHERE q.id=o.quotation_id) AS "quotationCode",o.promotion_id AS "promotionId",o.promotion_snapshot AS "promotion",o.bill_discount::text AS "billDiscount"`;
-const orderFrom = Prisma.sql`sales_orders o LEFT JOIN customers c ON c.id=o.customer_id LEFT JOIN sales_territories t ON t.id=o.territory_id LEFT JOIN users m ON m.id=t.manager_id LEFT JOIN LATERAL (SELECT string_agg(u.name,', ' ORDER BY u.name,u.id) AS name FROM sales_territory_sales member JOIN users u ON u.id=member.user_id WHERE member.territory_id=t.id) s ON true LEFT JOIN users creator ON creator.id=o.created_by_id LEFT JOIN users approver ON approver.id=o.approved_by_id LEFT JOIN users finisher ON finisher.id=o.completed_by_id`;
+const orderSelect = Prisma.sql`o.id,o.code,o.name,o.status,o.customer_id AS "customerId",COALESCE(c.name,'-') AS "customerName",COALESCE(t.name,'-') AS "territoryName",COALESCE(m.name,'-') AS "managerName",COALESCE(s.name,'-') AS "salesName",COALESCE(s.supervisor,'-') AS "supervisorName",COALESCE(creator.name,o.owner) AS "createdByName",o.created_by_id AS "createdById",COALESCE(approver.name,'-') AS "approvedByName",COALESCE(finisher.name,'-') AS "completedByName",o.return_reason AS "returnReason",o.notes,COALESCE(o.amount,0)::text AS amount,o.created_at AS "createdAt",o.updated_at AS "updatedAt",o.workflow_managed AS "workflowManaged",o.quotation_id AS "quotationId",(SELECT q.code FROM quotations q WHERE q.id=o.quotation_id) AS "quotationCode",o.promotion_id AS "promotionId",o.promotion_snapshot AS "promotion",o.bill_discount::text AS "billDiscount"`;
+const orderFrom = Prisma.sql`sales_orders o LEFT JOIN customers c ON c.id=o.customer_id LEFT JOIN sales_territories t ON t.id=o.territory_id LEFT JOIN users m ON m.id=t.manager_id LEFT JOIN LATERAL (SELECT string_agg(u.name,', ' ORDER BY u.name,u.id) FILTER (WHERE r.role_id='SALES') AS name,string_agg(u.name,', ' ORDER BY u.name,u.id) FILTER (WHERE r.role_id='SUPERVISOR') AS supervisor FROM sales_territory_sales member JOIN users u ON u.id=member.user_id LEFT JOIN user_roles r ON r.user_id=u.id WHERE member.territory_id=t.id) s ON true LEFT JOIN users creator ON creator.id=o.created_by_id LEFT JOIN users approver ON approver.id=o.approved_by_id LEFT JOIN users finisher ON finisher.id=o.completed_by_id`;
 export async function orderRead(actor: Actor, params: URLSearchParams, orderId?: string) {
   return getPrismaClient().$transaction(
     async (tx) => {

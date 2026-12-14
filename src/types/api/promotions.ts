@@ -46,3 +46,33 @@ export type PromotionSnapshot = {
   discountValue: string;
   gifts: { productName: string; quantity: number }[];
 };
+
+/** TASK-316: POST /api/promotion-preview — what a save would apply, computed without writing. */
+export type PromotionPreviewRequest = {
+  kind: 'quote' | 'order';
+  documentId?: string;
+  customerId: string;
+  promotionId: string;
+  lines: { productId: string; quantity: number; discount: string }[];
+};
+export type PromotionPreview = {
+  promotion: {
+    code: string;
+    name: string;
+    minType: string;
+    minValue: string;
+    rewardType: string;
+    discountValue: string;
+  };
+  reached: boolean;
+  /** Amount (บาท, 2 decimals) or pieces still missing; "0" when reached. */
+  shortBy: string;
+  eligibleValue: string;
+  eligibleQuantity: number;
+  /** "0.00" when the condition is not reached: a save would be refused (409). */
+  billDiscount: string;
+  gifts: { productId: string; productName: string; quantity: number }[];
+  lines: { productId: string; unitPrice: string }[];
+  subtotal: string;
+  amount: string;
+};

@@ -4,7 +4,7 @@
 2. ใช้ `docs/plans/2026-09-23-1635-project-plan.md` เป็นลำดับงาน
 3. ห้ามเริ่มเขียนโค้ด, สร้างฐานข้อมูล หรือเดากฎธุรกิจที่อยู่ใน OPEN จนกว่าเจ้าของโครงการอนุมัติเอกสารและ Task นั้นพร้อมเริ่ม
 4. ก่อนแก้ไฟล์ ให้ตรวจ `tasks/ACTIVE.md` และบันทึกขอบเขตงานของตน เพื่อไม่ให้ AI หรือผู้ทำงานหลายคนแก้ส่วนเดียวกันพร้อมกัน
-5. ใช้เฉพาะ Branch `AI`, `Dev`, `Main`; ห้ามสร้าง Branch ย่อยและห้าม Force Push
+5. ใช้เฉพาะ Branch `Main`, `Dev`, `devtee`; ห้ามสร้าง Branch ย่อยและห้าม Force Push
 6. ใช้ภาษาไทยใน UI, แสดง พ.ศ. และเวลา Asia/Bangkok ตาม Specs
 7. ห้ามเพิ่ม Role `Inventory`; ผู้ตรวจนับทำงาน Manual นอกระบบ Admin เพียงคีย์ผลเพื่อเทียบยอด โดยไม่ปรับยอดหรือสร้าง Ledger อัตโนมัติ
 8. ทุกงานที่มีพฤติกรรมต้องส่งหัวข้อ `⚠️ ต้องทดสอบโดยคุณ` พร้อมวิธีและผลที่ควรเห็น
@@ -23,6 +23,8 @@
 17. กล่องตัวกรองทุกหน้าใช้แบบหน้า `/customers`: ค้นหาอยู่แรก กว้าง 2 ส่วนมีแว่นขยาย ช่องอื่นกว้างเท่ากัน ช่วงวันที่เป็นช่องเดียวอยู่ท้าย
 
 18. admin-shell แสดง children เฉพาะ path ใน allowlist: หน้าใหม่หรือหน้าที่เปลี่ยน layout ต้องเพิ่ม path ใน admin-shell และเปิดหน้าจริงตรวจก่อนส่ง ไม่พอแค่ build/test ผ่าน (ควรมี test ที่ fail เมื่อ route ไม่อยู่ใน allowlist)
+
+19. ⚠️ **ฐานข้อมูล: ห้ามรัน `prisma migrate dev` หรือ `prisma migrate reset`** (รวม `npm run db:migrate` ซึ่งคือ `migrate dev`) กับฐานข้อมูลของโปรเจกต์นี้ เพราะเมื่อประวัติ migration ไม่ตรงคำสั่งเหล่านี้จะเสนอหรือสั่ง reset ซึ่งลบข้อมูลทั้งหมด **ใช้ `prisma migrate deploy` (`npm run db:deploy`) เท่านั้น** และรัน `prisma migrate status` ก่อน deploy ทุกครั้ง. ห้ามแก้ไฟล์ migration ที่ apply แล้ว; ไฟล์ `prisma/migrations/**/*.sql` ต้องเป็น LF (บังคับด้วย `.gitattributes`) เพราะ Prisma เก็บ checksum ของไฟล์ไว้ใน `_prisma_migrations`
 
 <!-- BEGIN:nextjs-agent-rules -->
 

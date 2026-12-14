@@ -1,4 +1,5 @@
 'use client';
+import NumberInput from '@/components/ui/number-input';
 import PrintButton from '@/components/ui/print-button';
 
 import { useEffect, useRef, useState } from 'react';
@@ -300,15 +301,12 @@ export default function Page() {
                   </div>
                   <label className="min-w-0">
                     <FieldLabel text="จำนวนเงิน" required />
-                    <input
-                      type="number"
-                      min="0.01"
-                      step="0.01"
+                    <NumberInput
+                      kind="money"
+                      positive
                       value={payment.amount}
                       placeholder={String(outstanding)}
-                      onChange={(event) =>
-                        setPayment((current) => ({ ...current, amount: event.target.value }))
-                      }
+                      onChange={(amount) => setPayment((current) => ({ ...current, amount }))}
                       className={`${inputClass} text-right`}
                     />
                   </label>

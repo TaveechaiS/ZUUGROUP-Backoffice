@@ -5,7 +5,8 @@ import { useRef, useState, type FormEvent } from 'react';
 import { useRouteData } from '@/components/ui/route-data';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { roles, userPath } from '../user-ui';
+import { roles, selectableRoles, userPath } from '../user-ui';
+import { canHaveTerritory } from '@/config/roles';
 import { Update, Delete } from '@/service/http';
 import SuccessAlertComponent from '@/components/ui/success-alert-component';
 import ConfirmationDialog from '@/components/ui/confirmation-dialog';
@@ -297,10 +298,16 @@ export default function Page() {
                   className={`${inputClass} mt-1.5`}
                 />
               </Field>
-              <Field label="ทีม">
-                <input name="team" defaultValue={user.team} className={`${inputClass} mt-1.5`} />
+              <Field label="หน่วยงาน">
+                <input
+                  name="team"
+                  defaultValue={user.team}
+                  aria-describedby="team-help"
+                  className={`${inputClass} mt-1.5`}
+                />
+                <small id="team-help" className="mt-1.5 block text-xs poppins-regular text-[#65758b]">ไม่มีผลกับสิทธิ์ — ทีมขายกำหนดจากเขตขาย</small>
               </Field>
-              {(user.userRole?.roleId === 'SALES' || user.userRole?.roleId === 'MANAGER') &&
+              {canHaveTerritory(user.userRole?.roleId) &&
                 <fieldset disabled={busy || Boolean(message) || Boolean(pendingProfile)}><UserTerritoryPicker value={territoryId} onChange={setTerritoryId} initial={user.territory} /></fieldset>}
               <button
                 disabled={busy || Boolean(message)}
@@ -324,11 +331,17 @@ export default function Page() {
                     disabled={isSelf}
                     className={`${inputClass} mt-1.5 disabled:opacity-50`}
                   >
-                    {roles.map(([id, name]) => (
-                      <option key={id} value={id}>
-                        {name}
-                      </option>
-                    ))}
+                    {roles
+                      .filter(
+                        ([id]) =>
+                          id === user.userRole?.roleId ||
+                          selectableRoles().some(([choice]) => choice === id),
+                      )
+                      .map(([id, name]) => (
+                        <option key={id} value={id}>
+                          {name}
+                        </option>
+                      ))}
                   </select>
                 </Field>
                 <button

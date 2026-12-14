@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { canSeePage } from '../src/config/access.ts';
 import { ADMIN_PAGES } from '../src/config/navigation.ts';
 
+// These are the default (full) scope rules; scripts/test-book-scope.mjs covers PROJECT_SCOPE=book.
+delete process.env.PROJECT_SCOPE;
+
 const hidden = [
   '/quotes/create',
   '/orders/create',

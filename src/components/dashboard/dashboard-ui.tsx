@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
+import { hiddenByScope } from '@/config/project-scope';
 import NotFoundComponent from '@/components/ui/not-found-component';
 import { money } from '@/components/sales/document-ui';
 import type { Dashboard, DashboardTask } from '@/types/api/reports';
@@ -78,6 +79,8 @@ export function StatCard({
   href: string;
   change?: number | null;
 }) {
+  // PROJECT_SCOPE=book: a card about a hidden module is not shown.
+  if (hiddenByScope(href)) return null;
   return (
     <Link
       href={href}

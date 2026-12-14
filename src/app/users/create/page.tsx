@@ -4,7 +4,8 @@ import UserTerritoryPicker from '@/components/ui/user-territory-picker';
 import { useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { roles, userPath } from '../user-ui';
+import { selectableRoles, userPath } from '../user-ui';
+import { canHaveTerritory } from '@/config/roles';
 import { Post } from '@/service/http';
 import SuccessAlertComponent from '@/components/ui/success-alert-component';
 import { inputClass, primaryButtonClass, secondaryButtonClass } from '@/components/ui/form-classes';
@@ -13,7 +14,8 @@ import { Section } from '@/components/sales/document-ui';
 export default function Page() {
   const router = useRouter();
   const mutationLock = useRef(false);
-  const [roleId, setRoleId] = useState<string>(roles[0][0]);
+  const choices = selectableRoles();
+  const [roleId, setRoleId] = useState<string>(choices[0][0]);
   const [territoryId, setTerritoryId] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -69,8 +71,19 @@ export default function Page() {
                 <Field label="อีเมล">
                   <input name="email" type="email" required className={`${inputClass} mt-2`} />
                 </Field>
-                <Field label="ทีม">
-                  <input name="team" maxLength={120} className={`${inputClass} mt-2`} />
+                <Field label="หน่วยงาน">
+                  <input
+                    name="team"
+                    maxLength={120}
+                    aria-describedby="team-help"
+                    className={`${inputClass} mt-2`}
+                  />
+                  <small
+                    id="team-help"
+                    className="mt-1.5 block text-xs poppins-regular text-[#65758b]"
+                  >
+                    ไม่มีผลกับสิทธิ์ — ทีมขายกำหนดจากเขตขาย
+                  </small>
                 </Field>
                 <Field label="บทบาท">
                   <select
@@ -83,7 +96,7 @@ export default function Page() {
                       setTerritoryId('');
                     }}
                   >
-                    {roles.map(([id, name]) => (
+                    {choices.map(([id, name]) => (
                       <option key={id} value={id}>
                         {name}
                       </option>
@@ -91,7 +104,7 @@ export default function Page() {
                   </select>
                 </Field>
               </div>
-              {(roleId === 'SALES' || roleId === 'MANAGER') && (
+              {canHaveTerritory(roleId) && (
                 <UserTerritoryPicker value={territoryId} onChange={setTerritoryId} />
               )}
               <Field label="รหัสผ่านครั้งแรก (ขั้นต่ำ 8 ตัวอักษร)">

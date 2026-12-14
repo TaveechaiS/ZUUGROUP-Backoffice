@@ -17,32 +17,35 @@ export type AppliedPromotion = {
   billDiscount: string;
   gifts: GiftLine[];
 };
+export type PromotionRow = {
+  code: string;
+  name: string;
+  status: string;
+  startsOn: string;
+  endsOn: string;
+  minType: string;
+  minValue: string;
+  rewardType: string;
+  discountValue: string;
+};
+export type PromotionResult = {
+  reached: boolean;
+  eligibleValue: Prisma.Decimal;
+  eligibleQuantity: number;
+  shortBy: string;
+  billDiscount: Prisma.Decimal;
+};
 
 export function promotionIdOf(value: unknown) {
   return value === undefined || value === null || value === '' ? null : id(value, 'โปรโมชัน');
 }
 
-export async function evaluatePromotion(
-  tx: Tx,
-  promotionId: string,
-  lines: PaidLine[],
-): Promise<AppliedPromotion> {
+// TASK-316: the save path locks the promotion row; the read-only preview does not.
+export async function loadPromotion(tx: Tx, promotionId: string, lock: boolean) {
   const today = bangkokDay();
   const promotion = (
-    await tx.$queryRaw<
-      {
-        code: string;
-        name: string;
-        status: string;
-        startsOn: string;
-        endsOn: string;
-        minType: string;
-        minValue: string;
-        rewardType: string;
-        discountValue: string;
-      }[]
-    >(
-      Prisma.sql`SELECT code,name,status,starts_on::text AS "startsOn",ends_on::text AS "endsOn",min_type AS "minType",min_value::text AS "minValue",reward_type AS "rewardType",discount_value::text AS "discountValue" FROM promotions WHERE id=${promotionId}::uuid AND deleted_at IS NULL FOR KEY SHARE`,
+    await tx.$queryRaw<PromotionRow[]>(
+      Prisma.sql`SELECT code,name,status,starts_on::text AS "startsOn",ends_on::text AS "endsOn",min_type AS "minType",min_value::text AS "minValue",reward_type AS "rewardType",discount_value::text AS "discountValue" FROM promotions WHERE id=${promotionId}::uuid AND deleted_at IS NULL${lock ? Prisma.sql` FOR KEY SHARE` : Prisma.empty}`,
     )
   )[0];
   if (!promotion) throw new RecordError(400, 'ไม่พบโปรโมชัน');
@@ -55,6 +58,21 @@ export async function evaluatePromotion(
       )
     ).map((row) => row.productId),
   );
+  return { promotion, products };
+}
+
+export function promotionGifts(tx: Tx, promotionId: string) {
+  return tx.$queryRaw<GiftLine[]>(
+    Prisma.sql`SELECT g.product_id AS "productId",g.product_name AS "productName",g.quantity,g.warehouse_id AS "warehouseId" FROM promotion_gifts g WHERE g.promotion_id=${promotionId}::uuid ORDER BY g.product_name,g.id`,
+  );
+}
+
+/** Pure condition and bill-discount maths shared by save (evaluatePromotion) and preview. */
+export function computePromotion(
+  promotion: PromotionRow,
+  products: Set<string>,
+  lines: PaidLine[],
+): PromotionResult {
   const eligible = lines.filter((line) => products.has(line.productId));
   const quantity = eligible.reduce((sum, line) => sum + line.quantity, 0);
   const value = eligible.reduce(
@@ -62,34 +80,45 @@ export async function evaluatePromotion(
       sum.add(new Prisma.Decimal(line.unitPrice).mul(line.quantity)).sub(line.discount),
     new Prisma.Decimal(0),
   );
-  const reached =
-    promotion.minType === 'จำนวน'
-      ? quantity >= Number(promotion.minValue)
-      : value.gte(promotion.minValue);
-  if (!reached)
-    throw new RecordError(
-      409,
-      `ยังไม่ถึงเงื่อนไขโปรโมชัน ${promotion.code} (ต้องครบ ${
-        promotion.minType === 'จำนวน'
-          ? `${Number(promotion.minValue)} ชิ้น`
-          : `${new Prisma.Decimal(promotion.minValue).toFixed(2)} บาท`
-      } จากสินค้าที่ร่วมรายการ)`,
-    );
-  const gifts =
-    promotion.rewardType === 'ของแถม'
-      ? await tx.$queryRaw<GiftLine[]>(
-          Prisma.sql`SELECT g.product_id AS "productId",g.product_name AS "productName",g.quantity,g.warehouse_id AS "warehouseId" FROM promotion_gifts g WHERE g.promotion_id=${promotionId}::uuid ORDER BY g.product_name,g.id`,
-        )
-      : [];
-  const billDiscount =
-    promotion.rewardType === 'ส่วนลดบาท'
+  const byQuantity = promotion.minType === 'จำนวน';
+  const reached = byQuantity
+    ? quantity >= Number(promotion.minValue)
+    : value.gte(promotion.minValue);
+  const shortBy = reached
+    ? '0'
+    : byQuantity
+      ? String(Number(promotion.minValue) - quantity)
+      : new Prisma.Decimal(promotion.minValue).sub(value).toFixed(2);
+  const billDiscount = !reached
+    ? new Prisma.Decimal(0)
+    : promotion.rewardType === 'ส่วนลดบาท'
       ? Prisma.Decimal.min(promotion.discountValue, value)
       : promotion.rewardType === 'ส่วนลด%'
         ? value.mul(promotion.discountValue).div(100).toDecimalPlaces(2)
         : new Prisma.Decimal(0);
+  return { reached, eligibleValue: value, eligibleQuantity: quantity, shortBy, billDiscount };
+}
+
+export function notReachedMessage(promotion: PromotionRow) {
+  return `ยังไม่ถึงเงื่อนไขโปรโมชัน ${promotion.code} (ต้องครบ ${
+    promotion.minType === 'จำนวน'
+      ? `${Number(promotion.minValue)} ชิ้น`
+      : `${new Prisma.Decimal(promotion.minValue).toFixed(2)} บาท`
+  } จากสินค้าที่ร่วมรายการ)`;
+}
+
+export async function evaluatePromotion(
+  tx: Tx,
+  promotionId: string,
+  lines: PaidLine[],
+): Promise<AppliedPromotion> {
+  const { promotion, products } = await loadPromotion(tx, promotionId, true);
+  const result = computePromotion(promotion, products, lines);
+  if (!result.reached) throw new RecordError(409, notReachedMessage(promotion));
+  const gifts = promotion.rewardType === 'ของแถม' ? await promotionGifts(tx, promotionId) : [];
   return {
     promotionId,
-    billDiscount: billDiscount.toFixed(2),
+    billDiscount: result.billDiscount.toFixed(2),
     gifts,
     snapshot: {
       code: promotion.code,

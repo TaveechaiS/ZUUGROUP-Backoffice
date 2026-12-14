@@ -7,6 +7,7 @@ import NotFoundComponent from '@/components/ui/not-found-component';
 import StatusBadge from '@/components/ui/status-badge';
 import DateRangeInput from '@/components/ui/date-range-input';
 import ChevronDown from '@/components/ui/chevron-down';
+import { hiddenByScope } from '@/config/project-scope';
 import { bangkokToday, dateOnly, dateTime, money } from '@/components/sales/document-ui';
 import { AgingChart, StatCard, thaiDay } from '@/components/dashboard/dashboard-ui';
 import type {
@@ -80,6 +81,8 @@ function Mini({
   href?: string;
   tone?: string;
 }) {
+  // PROJECT_SCOPE=book: a figure about a hidden module is not shown.
+  if (href && hiddenByScope(href)) return null;
   const body = (
     <>
       <p className="m-0 text-xs text-[#718096]">{label}</p>
@@ -221,6 +224,7 @@ function DetailTable<T extends { id: string | null }>({
   empty: string;
   href?: string;
 }) {
+  if (href && hiddenByScope(href)) return null;
   return (
     <div className="min-w-0 rounded-lg border border-[#e3e9f0] bg-white">
       <div className="flex items-center justify-between gap-3 border-b border-[#e3e9f0] px-4 py-3">
@@ -576,7 +580,7 @@ export default function AdminDashboard() {
                       label="ของแถมที่ให้"
                       value={num(data.sales.giftQuantity)}
                       hint={`มูลค่าตามราคาขาย ${money(data.sales.giftValue)} บาท`}
-                      href="/promotions"
+                      href={hiddenByScope('/promotions') ? undefined : '/promotions'}
                     />
                   </div>
                   <Trend rows={data.sales.trend} />
@@ -645,162 +649,177 @@ export default function AdminDashboard() {
             )}
           />
 
-          <Section
-            section="finance"
-            title="การเงิน"
-            description="ลูกหนี้ ณ วันนี้ ใบแจ้งหนี้ รับชำระ และค่าใช้จ่ายตามช่วงเวลา"
-            query={query}
-            defaultOpen
-            summary={
-              <div className="grid gap-6 lg:grid-cols-3">
-                <AgingChart finance={data.finance} />
-                <div className="grid content-start grid-cols-2 gap-3">
-                  <Mini
-                    label="ใบแจ้งหนี้ที่ออก"
-                    value={num(data.finance.issued)}
-                    hint={`${money(data.finance.issuedAmount)} บาท`}
-                    href="/billing"
-                  />
-                  <Mini
-                    label="ใบแจ้งหนี้เกินกำหนด"
-                    value={num(data.finance.overdueInvoices)}
-                    tone={data.finance.overdueInvoices ? 'text-red-600' : 'text-[#26364b]'}
-                    href="/billing"
-                  />
-                  <Mini
-                    label="ยังไม่วางบิล"
-                    value={num(data.finance.uninvoiced)}
-                    hint={`${money(data.finance.uninvoicedAmount)} บาท`}
-                    tone={data.finance.uninvoiced ? 'text-orange-600' : 'text-[#26364b]'}
-                    href="/billing/create"
-                  />
-                  <Mini
-                    label="รับชำระ"
-                    value={num(data.finance.payments)}
-                    hint={`${money(data.finance.received)} บาท`}
-                    href="/reports/finance/payments"
-                  />
-                  <Mini
-                    label="ระยะเวลาเก็บเงิน (DSO)"
-                    value={days(data.finance.dso)}
-                    hint="ลูกหนี้คงค้าง ÷ ยอดออกบิลเฉลี่ยต่อวัน 90 วัน"
-                  />
-                  <Mini
-                    label="ได้รับเงินเฉลี่ยหลังออกบิล"
-                    value={days(data.finance.avgDaysToPay)}
-                    hint={`จาก ${num(data.finance.paidInvoices)} ใบที่ชำระครบในช่วงนี้`}
-                  />
-                  <Mini
-                    label="ลูกค้าเกินวงเงินเครดิต"
-                    value={num(data.finance.creditOver)}
-                    hint={`ใช้วงเงิน ≥80% อีก ${num(data.finance.creditNear)} ราย`}
-                    tone={data.finance.creditOver ? 'text-red-600' : 'text-[#26364b]'}
+          {/* PROJECT_SCOPE=book: billing and expenses are outside the book. */}
+          {!hiddenByScope('/billing') && (
+            <Section
+              section="finance"
+              title="การเงิน"
+              description="ลูกหนี้ ณ วันนี้ ใบแจ้งหนี้ รับชำระ และค่าใช้จ่ายตามช่วงเวลา"
+              query={query}
+              defaultOpen
+              summary={
+                <div className="grid gap-6 lg:grid-cols-3">
+                  <AgingChart finance={data.finance} />
+                  <div className="grid content-start grid-cols-2 gap-3">
+                    <Mini
+                      label="ใบแจ้งหนี้ที่ออก"
+                      value={num(data.finance.issued)}
+                      hint={`${money(data.finance.issuedAmount)} บาท`}
+                      href="/billing"
+                    />
+                    <Mini
+                      label="ใบแจ้งหนี้เกินกำหนด"
+                      value={num(data.finance.overdueInvoices)}
+                      tone={data.finance.overdueInvoices ? 'text-red-600' : 'text-[#26364b]'}
+                      href="/billing"
+                    />
+                    <Mini
+                      label="ยังไม่วางบิล"
+                      value={num(data.finance.uninvoiced)}
+                      hint={`${money(data.finance.uninvoicedAmount)} บาท`}
+                      tone={data.finance.uninvoiced ? 'text-orange-600' : 'text-[#26364b]'}
+                      href="/billing/create"
+                    />
+                    <Mini
+                      label="รับชำระ"
+                      value={num(data.finance.payments)}
+                      hint={`${money(data.finance.received)} บาท`}
+                      href="/reports/finance/payments"
+                    />
+                    <Mini
+                      label="ระยะเวลาเก็บเงิน (DSO)"
+                      value={days(data.finance.dso)}
+                      hint="ลูกหนี้คงค้าง ÷ ยอดออกบิลเฉลี่ยต่อวัน 90 วัน"
+                    />
+                    <Mini
+                      label="ได้รับเงินเฉลี่ยหลังออกบิล"
+                      value={days(data.finance.avgDaysToPay)}
+                      hint={`จาก ${num(data.finance.paidInvoices)} ใบที่ชำระครบในช่วงนี้`}
+                    />
+                    <Mini
+                      label="ลูกค้าเกินวงเงินเครดิต"
+                      value={num(data.finance.creditOver)}
+                      hint={`ใช้วงเงิน ≥80% อีก ${num(data.finance.creditNear)} ราย`}
+                      tone={data.finance.creditOver ? 'text-red-600' : 'text-[#26364b]'}
+                    />
+                  </div>
+                  <Breakdown
+                    title="ค่าใช้จ่ายตามหมวด"
+                    rows={data.finance.expensesByCategory}
+                    showAmount
                   />
                 </div>
-                <Breakdown
-                  title="ค่าใช้จ่ายตามหมวด"
-                  rows={data.finance.expensesByCategory}
-                  showAmount
-                />
-              </div>
-            }
-            details={(d) => (
-              <div className="grid gap-4 xl:grid-cols-2">
-                <DetailTable
-                  title="ลูกค้าค้างชำระสูงสุด"
-                  rows={d.debtors}
-                  empty="ไม่มีลูกหนี้คงค้าง"
-                  href="/reports/finance"
-                  columns={[
-                    { label: 'ลูกค้า', render: (r) => r.name },
-                    { label: 'ใบแจ้งหนี้', align: 'right', render: (r) => num(r.invoices) },
-                    { label: 'เกินกำหนด', align: 'right', render: (r) => money(r.overdue) },
-                    { label: 'คงค้าง (บาท)', align: 'right', render: (r) => money(r.outstanding) },
-                  ]}
-                />
-                <DetailTable
-                  title="ใบแจ้งหนี้เกินกำหนด"
-                  rows={d.overdue}
-                  empty="ไม่มีใบแจ้งหนี้เกินกำหนด"
-                  href="/billing"
-                  columns={[
-                    { label: 'เลขที่', render: (r) => linkTo('/billing/' + r.id, r.code) },
-                    { label: 'ลูกค้า', render: (r) => r.customerName },
-                    { label: 'ครบกำหนด', render: (r) => dateOnly(r.dueDate) },
-                    {
-                      label: 'สถานะ',
-                      render: (r) => <StatusBadge value={`เกินกำหนด ${r.daysLate} วัน`} />,
-                    },
-                    { label: 'คงค้าง (บาท)', align: 'right', render: (r) => money(r.outstanding) },
-                  ]}
-                />
-                <DetailTable
-                  title="รับชำระล่าสุด"
-                  rows={d.payments}
-                  empty="ไม่มีการรับชำระในช่วงนี้"
-                  href="/reports/finance/payments"
-                  columns={[
-                    { label: 'วันที่', render: (r) => dateOnly(r.paidOn) },
-                    {
-                      label: 'ใบแจ้งหนี้',
-                      render: (r) => linkTo('/billing/' + r.invoiceId, r.invoiceCode),
-                    },
-                    { label: 'ลูกค้า', render: (r) => r.customerName },
-                    { label: 'วิธี', render: (r) => r.method },
-                    { label: 'ยอด (บาท)', align: 'right', render: (r) => money(r.amount) },
-                  ]}
-                />
-                <DetailTable
-                  title="ค่าใช้จ่ายล่าสุด"
-                  rows={d.expenses}
-                  empty="ไม่มีค่าใช้จ่ายในช่วงนี้"
-                  href="/expenses"
-                  columns={[
-                    { label: 'เลขที่', render: (r) => linkTo('/expenses/' + r.id, r.code) },
-                    { label: 'วันที่', render: (r) => dateOnly(r.expenseDate) },
-                    { label: 'หมวด', render: (r) => r.categoryName },
-                    { label: 'ผู้รับเงิน', render: (r) => r.payee || '-' },
-                    { label: 'ยอด (บาท)', align: 'right', render: (r) => money(r.amount) },
-                  ]}
-                />
-                <DetailTable
-                  title="การใช้วงเงินเครดิต"
-                  rows={d.credit}
-                  empty="ไม่มีลูกค้าที่ใช้วงเงิน"
-                  href="/customers"
-                  columns={[
-                    { label: 'ลูกค้า', render: (r) => linkTo('/customers/' + r.id, r.name) },
-                    { label: 'วงเงิน', align: 'right', render: (r) => money(r.creditLimit) },
-                    { label: 'คงค้าง', align: 'right', render: (r) => money(r.outstanding) },
-                    {
-                      label: 'สถานะ',
-                      render: (r) => (
-                        <StatusBadge
-                          value={
-                            r.usage > 100 ? 'เกินวงเงิน' : r.usage >= 80 ? 'ใกล้เต็มวงเงิน' : 'ปกติ'
-                          }
-                        />
-                      ),
-                    },
-                    { label: 'ใช้ไป', align: 'right', render: (r) => `${r.usage}%` },
-                  ]}
-                />
-                <div>
+              }
+              details={(d) => (
+                <div className="grid gap-4 xl:grid-cols-2">
                   <DetailTable
-                    title="คำสั่งซื้อเสร็จสิ้นที่ยังไม่วางบิล"
-                    rows={d.uninvoiced}
-                    empty="วางบิลครบทุกคำสั่งซื้อแล้ว"
-                    href="/billing/create"
+                    title="ลูกค้าค้างชำระสูงสุด"
+                    rows={d.debtors}
+                    empty="ไม่มีลูกหนี้คงค้าง"
+                    href="/reports/finance"
                     columns={[
-                      { label: 'คำสั่งซื้อ', render: (r) => linkTo('/orders/' + r.id, r.code) },
+                      { label: 'ลูกค้า', render: (r) => r.name },
+                      { label: 'ใบแจ้งหนี้', align: 'right', render: (r) => num(r.invoices) },
+                      { label: 'เกินกำหนด', align: 'right', render: (r) => money(r.overdue) },
+                      {
+                        label: 'คงค้าง (บาท)',
+                        align: 'right',
+                        render: (r) => money(r.outstanding),
+                      },
+                    ]}
+                  />
+                  <DetailTable
+                    title="ใบแจ้งหนี้เกินกำหนด"
+                    rows={d.overdue}
+                    empty="ไม่มีใบแจ้งหนี้เกินกำหนด"
+                    href="/billing"
+                    columns={[
+                      { label: 'เลขที่', render: (r) => linkTo('/billing/' + r.id, r.code) },
                       { label: 'ลูกค้า', render: (r) => r.customerName },
+                      { label: 'ครบกำหนด', render: (r) => dateOnly(r.dueDate) },
+                      {
+                        label: 'สถานะ',
+                        render: (r) => <StatusBadge value={`เกินกำหนด ${r.daysLate} วัน`} />,
+                      },
+                      {
+                        label: 'คงค้าง (บาท)',
+                        align: 'right',
+                        render: (r) => money(r.outstanding),
+                      },
+                    ]}
+                  />
+                  <DetailTable
+                    title="รับชำระล่าสุด"
+                    rows={d.payments}
+                    empty="ไม่มีการรับชำระในช่วงนี้"
+                    href="/reports/finance/payments"
+                    columns={[
+                      { label: 'วันที่', render: (r) => dateOnly(r.paidOn) },
+                      {
+                        label: 'ใบแจ้งหนี้',
+                        render: (r) => linkTo('/billing/' + r.invoiceId, r.invoiceCode),
+                      },
+                      { label: 'ลูกค้า', render: (r) => r.customerName },
+                      { label: 'วิธี', render: (r) => r.method },
                       { label: 'ยอด (บาท)', align: 'right', render: (r) => money(r.amount) },
                     ]}
                   />
+                  <DetailTable
+                    title="ค่าใช้จ่ายล่าสุด"
+                    rows={d.expenses}
+                    empty="ไม่มีค่าใช้จ่ายในช่วงนี้"
+                    href="/expenses"
+                    columns={[
+                      { label: 'เลขที่', render: (r) => linkTo('/expenses/' + r.id, r.code) },
+                      { label: 'วันที่', render: (r) => dateOnly(r.expenseDate) },
+                      { label: 'หมวด', render: (r) => r.categoryName },
+                      { label: 'ผู้รับเงิน', render: (r) => r.payee || '-' },
+                      { label: 'ยอด (บาท)', align: 'right', render: (r) => money(r.amount) },
+                    ]}
+                  />
+                  <DetailTable
+                    title="การใช้วงเงินเครดิต"
+                    rows={d.credit}
+                    empty="ไม่มีลูกค้าที่ใช้วงเงิน"
+                    href="/customers"
+                    columns={[
+                      { label: 'ลูกค้า', render: (r) => linkTo('/customers/' + r.id, r.name) },
+                      { label: 'วงเงิน', align: 'right', render: (r) => money(r.creditLimit) },
+                      { label: 'คงค้าง', align: 'right', render: (r) => money(r.outstanding) },
+                      {
+                        label: 'สถานะ',
+                        render: (r) => (
+                          <StatusBadge
+                            value={
+                              r.usage > 100
+                                ? 'เกินวงเงิน'
+                                : r.usage >= 80
+                                  ? 'ใกล้เต็มวงเงิน'
+                                  : 'ปกติ'
+                            }
+                          />
+                        ),
+                      },
+                      { label: 'ใช้ไป', align: 'right', render: (r) => `${r.usage}%` },
+                    ]}
+                  />
+                  <div>
+                    <DetailTable
+                      title="คำสั่งซื้อเสร็จสิ้นที่ยังไม่วางบิล"
+                      rows={d.uninvoiced}
+                      empty="วางบิลครบทุกคำสั่งซื้อแล้ว"
+                      href="/billing/create"
+                      columns={[
+                        { label: 'คำสั่งซื้อ', render: (r) => linkTo('/orders/' + r.id, r.code) },
+                        { label: 'ลูกค้า', render: (r) => r.customerName },
+                        { label: 'ยอด (บาท)', align: 'right', render: (r) => money(r.amount) },
+                      ]}
+                    />
+                  </div>
                 </div>
-              </div>
-            )}
-          />
+              )}
+            />
+          )}
 
           <Section
             section="stock"
@@ -865,18 +884,22 @@ export default function AdminDashboard() {
                     hint={`มูลค่าที่จม ${money(data.stock.deadStockValue)} บาท`}
                     tone={data.stock.deadStock ? 'text-orange-600' : 'text-[#26364b]'}
                   />
-                  <Mini
-                    label="รับของช้ากว่านัดเฉลี่ย"
-                    value={days(data.stock.avgReceiptDelay)}
-                    hint={`ช้า ${num(data.stock.lateReceipts)} จาก ${num(data.stock.receivedPurchases)} ใบที่รับในช่วงนี้`}
-                  />
+                  {!hiddenByScope('/purchases') && (
+                    <Mini
+                      label="รับของช้ากว่านัดเฉลี่ย"
+                      value={days(data.stock.avgReceiptDelay)}
+                      hint={`ช้า ${num(data.stock.lateReceipts)} จาก ${num(data.stock.receivedPurchases)} ใบที่รับในช่วงนี้`}
+                    />
+                  )}
                 </div>
-                <Breakdown
-                  title="ใบสั่งซื้อตามสถานะ (ทั้งหมด)"
-                  rows={data.stock.purchaseStatuses}
-                  badge
-                  showAmount
-                />
+                {!hiddenByScope('/purchases') && (
+                  <Breakdown
+                    title="ใบสั่งซื้อตามสถานะ (ทั้งหมด)"
+                    rows={data.stock.purchaseStatuses}
+                    badge
+                    showAmount
+                  />
+                )}
               </div>
             }
             details={(d) => (

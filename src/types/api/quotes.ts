@@ -22,7 +22,10 @@ export type QuoteRow = {
   customerCode: string;
   customerName: string;
   territoryName: string;
+  /** Territory members with role SALES. */
   salesName: string;
+  /** Territory members with role SUPERVISOR. */
+  supervisorName: string;
   managerName: string;
   createdByName: string;
   createdById: string | null;

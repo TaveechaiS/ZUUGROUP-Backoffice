@@ -18,9 +18,10 @@ import {
 } from '@/server/operations/service';
 import { likeOf, optionalRange } from '@/server/reports/range';
 import { FOLLOW_UP_CHANNELS, FOLLOW_UP_FILTERS } from '@/config/follow-ups';
+import { FOLLOW_UP_WRITER_ROLES, isSeller } from '@/config/roles';
 import type { FollowUpRow } from '@/types/api/follow-ups';
 
-export const FOLLOW_UP_WRITERS = ['ADMIN', 'MANAGER', 'SALES'];
+export const FOLLOW_UP_WRITERS = FOLLOW_UP_WRITER_ROLES;
 
 async function fields(tx: Tx, b: Record<string, unknown>, actor: Actor) {
   const customerId = id(b.customerId, 'ลูกค้า');
@@ -72,7 +73,7 @@ export async function followUpWrite(actor: Actor, raw: unknown, followUpId?: str
       )
     )[0];
     if (!before) throw new RecordError(404, 'ไม่พบรายการติดตาม');
-    if (actor.roleId === 'SALES' && before.createdById !== actor.id)
+    if (isSeller(actor.roleId) && before.createdById !== actor.id)
       throw new RecordError(403, 'Sales แก้ได้เฉพาะรายการที่บันทึกเอง');
     if (
       b.expectedUpdatedAt !== undefined &&

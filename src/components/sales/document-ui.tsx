@@ -142,9 +142,12 @@ export const lineTotal = (line: PricedLine) =>
 export function Totals({
   lines,
   billDiscount = 0,
+  showBill = false,
 }: {
   lines: PricedLine[];
   billDiscount?: unknown;
+  /** Keep the promotion row even at 0, e.g. while a promotion is picked but not yet reached. */
+  showBill?: boolean;
 }) {
   const gross = round(
     lines.reduce((sum, line) => sum + line.quantity * Number(line.unitPrice ?? 0), 0),
@@ -156,7 +159,7 @@ export function Totals({
   const rows: [string, number, boolean?][] = [
     ['ราคารวมก่อนส่วนลด', gross],
     ['ส่วนลดรวม', -discount],
-    ...(bill ? ([['ส่วนลดท้ายบิล (โปรโมชัน)', -bill]] as [string, number][]) : []),
+    ...(bill || showBill ? ([['ส่วนลดท้ายบิล (โปรโมชัน)', -bill]] as [string, number][]) : []),
     ['มูลค่าก่อน VAT', beforeVat],
     [`VAT ${VAT_RATE}%`, round(total - beforeVat)],
     ['ยอดรวมทั้งสิ้น (รวม VAT)', total, true],
