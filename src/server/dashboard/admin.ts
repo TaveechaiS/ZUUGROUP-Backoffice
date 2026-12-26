@@ -18,6 +18,7 @@ import type {
   AdminSection,
   AdminSummary,
 } from '@/types/api/admin-dashboard';
+import { TRANSACTION_LIMITS } from '@/server/db/transaction';
 
 export const ADMIN_SECTIONS: AdminSection[] = [
   'sales',
@@ -492,7 +493,7 @@ export async function adminDashboard(params: URLSearchParams) {
         section
           ? { data: await details(tx, section, range), section }
           : { data: await summary(tx, range) },
-      { isolationLevel: 'RepeatableRead' },
+      { isolationLevel: 'RepeatableRead', ...TRANSACTION_LIMITS },
     ),
   );
 }

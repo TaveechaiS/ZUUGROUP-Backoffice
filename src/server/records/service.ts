@@ -22,6 +22,7 @@ import { getPrismaClient, readWithConnectionRetry } from '@/server/db/prisma';
 import { validateTerritorySales, replaceTerritorySales } from './territory-sales';
 import { moduleFor, RECORD_MODULES } from '@/features/records/types';
 import type { RecordModule, RecordRow } from '@/types/api/records';
+import { TRANSACTION_LIMITS } from '@/server/db/transaction';
 const snake = (key: string) => key.replace(/[A-Z]/g, (c) => '_' + c.toLowerCase());
 // All identifiers originate in our static module registry. Values are bound parameters.
 const column = (key: string) => Prisma.raw('"' + snake(key) + '"');
@@ -388,7 +389,7 @@ export async function recordWrite(
         },
       });
       return { data: after };
-    });
+    }, TRANSACTION_LIMITS);
   } catch (e) {
     if (e instanceof RecordError) throw e;
     const error = e as { code?: string; meta?: { code?: string } };

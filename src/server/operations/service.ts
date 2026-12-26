@@ -54,6 +54,7 @@ import {
   isBookScope,
 } from '@/config/project-scope';
 import { COST_ROLES, isSeller, ORDER_ACTION_ROLES } from '@/config/roles';
+import { TRANSACTION_LIMITS } from '@/server/db/transaction';
 export type Actor = { id: string; roleId: string; name: string };
 export type Tx = Prisma.TransactionClient;
 type Policy = { saleMonths: number; donationMonths: number; warningDays: number };
@@ -179,7 +180,7 @@ export async function command(
         });
         return result;
       },
-      { maxWait: 10000, timeout: 30000 },
+      { ...TRANSACTION_LIMITS },
     );
   } catch (e) {
     if (e instanceof RecordError) throw e;
@@ -986,7 +987,7 @@ export async function inventoryRead(actor: Actor, params: URLSearchParams) {
       }
       throw new RecordError(400, 'view ไม่ถูกต้อง');
     },
-    { isolationLevel: 'RepeatableRead' },
+    { isolationLevel: 'RepeatableRead', ...TRANSACTION_LIMITS },
   );
 }
 
@@ -1370,6 +1371,6 @@ export async function orderRead(actor: Actor, params: URLSearchParams, orderId?:
         actor,
       };
     },
-    { isolationLevel: 'RepeatableRead' },
+    { isolationLevel: 'RepeatableRead', ...TRANSACTION_LIMITS },
   );
 }

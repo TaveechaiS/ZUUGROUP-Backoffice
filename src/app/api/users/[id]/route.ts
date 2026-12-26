@@ -11,6 +11,7 @@ import { userUpdateError } from '@/server/validation/users';
 import { roleSelectable } from '@/config/project-scope';
 import { assignUserTerritory } from '@/server/users/territory';
 import { RecordError } from '@/server/validation/records';
+import { TRANSACTION_LIMITS } from '@/server/db/transaction';
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -160,7 +161,7 @@ async function mutate(request: NextRequest, context: Context) {
             },
           },
         });
-      });
+      }, TRANSACTION_LIMITS);
     } catch (caught) {
       if (admin) {
         const restored = await admin.auth.admin.updateUserById(
@@ -297,7 +298,7 @@ async function mutate(request: NextRequest, context: Context) {
           after: { roleId: nextRoleId, status: nextStatus },
         },
       });
-    });
+    }, TRANSACTION_LIMITS);
   } catch (caught) {
     if (caught instanceof Error && caught.message === 'TERRITORY_ASSIGNED') {
       return NextResponse.json(

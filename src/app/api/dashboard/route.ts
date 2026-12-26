@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { getCurrentApiUser } from '@/server/auth/current-user';
 import { dashboardData } from '@/server/dashboard/service';
+import { logErrorCode } from '@/server/log-error-code';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,7 +18,8 @@ export async function GET(request: NextRequest) {
       roleId: user.userRole.roleId,
     });
     return Response.json({ data }, { headers });
-  } catch {
+  } catch (error) {
+    logErrorCode('api/dashboard', error);
     return Response.json(
       { error: { message: 'เชื่อมต่อฐานข้อมูลไม่ได้ชั่วคราว กรุณาลองใหม่' } },
       { status: 503, headers },

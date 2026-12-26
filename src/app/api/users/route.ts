@@ -10,6 +10,7 @@ import { roleSelectable } from '@/config/project-scope';
 import { PaginationError } from '@/server/pagination';
 import { RecordError } from '@/server/validation/records';
 import { assignUserTerritory } from '@/server/users/territory';
+import { TRANSACTION_LIMITS } from '@/server/db/transaction';
 
 export async function GET(request: NextRequest) {
   const { error } = await authorizeUserManagement(request);
@@ -130,7 +131,7 @@ export async function POST(request: NextRequest) {
           },
         },
       });
-    });
+    }, TRANSACTION_LIMITS);
   } catch (caught) {
     const cleanup = await admin.auth.admin.deleteUser(created.data.user.id);
     return NextResponse.json(

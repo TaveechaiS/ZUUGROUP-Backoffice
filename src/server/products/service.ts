@@ -29,6 +29,7 @@ import {
   BOOK_WAREHOUSE_UNSUPPORTED,
   isBookScope,
 } from '@/config/project-scope';
+import { TRANSACTION_LIMITS } from '@/server/db/transaction';
 type ProductWithRelations = Prisma.ProductGetPayload<{ include: typeof include }>;
 export function productView(product: ProductWithRelations, showCost = false): ProductView {
   const details = product.details
@@ -242,7 +243,7 @@ export async function createProduct(body: Record<string, unknown>, actorId: stri
         },
       });
       return productView(row);
-    });
+    }, TRANSACTION_LIMITS);
   } catch (error) {
     if (error instanceof ProductError) throw error;
     if (typeof error === 'object' && error && 'code' in error && error.code === 'P2002') {
@@ -335,7 +336,7 @@ export async function updateProduct(id: string, body: Record<string, unknown>, a
       },
     });
     return productView(row);
-  });
+  }, TRANSACTION_LIMITS);
 }
 export async function createProductMaster(
   kind: unknown,

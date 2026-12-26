@@ -13,6 +13,7 @@ import { linePrice, saleProduct } from '@/server/operations/pricing';
 import { computePromotion, loadPromotion, promotionGifts, type PaidLine } from './apply';
 import { isSeller, ORDER_ACTION_ROLES, QUOTE_ACTION_ROLES } from '@/config/roles';
 import type { PromotionPreview } from '@/types/api/promotions';
+import { TRANSACTION_LIMITS } from '@/server/db/transaction';
 
 type Kind = 'quote' | 'order';
 const documents = {
@@ -135,6 +136,6 @@ export async function promotionPreview(
         },
       };
     },
-    { isolationLevel: 'RepeatableRead' },
+    { isolationLevel: 'RepeatableRead', ...TRANSACTION_LIMITS },
   );
 }

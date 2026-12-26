@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import ts from 'typescript';
 import path from 'node:path';
 import * as projectScope from '../src/config/project-scope.ts';
+import * as transaction from '../src/server/db/transaction.ts';
 function load(file, modules = {}) {
   const exports = {};
   const source = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
@@ -15,6 +16,7 @@ function load(file, modules = {}) {
     require: (name) => {
       if (name === 'server-only') return {};
       if (name === '@/config/project-scope') return projectScope;
+      if (name === '@/server/db/transaction') return transaction;
       if (name === '@/generated/prisma/client') return { Prisma: {} };
       if (name === 'node:crypto') return { randomUUID: () => 'unused' };
       if (name.startsWith('@/server/validation/'))

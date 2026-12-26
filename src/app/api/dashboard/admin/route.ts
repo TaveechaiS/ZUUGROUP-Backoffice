@@ -2,6 +2,7 @@ import type { NextRequest } from 'next/server';
 import { getCurrentApiUser } from '@/server/auth/current-user';
 import { adminDashboard } from '@/server/dashboard/admin';
 import { RecordError } from '@/server/validation/records';
+import { logErrorCode } from '@/server/log-error-code';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,6 +16,7 @@ export async function GET(request: NextRequest) {
     return Response.json(await adminDashboard(new URL(request.url).searchParams), { headers });
   } catch (error) {
     const known = error instanceof RecordError;
+    if (!known) logErrorCode('api/dashboard/admin', error);
     return Response.json(
       {
         error: {

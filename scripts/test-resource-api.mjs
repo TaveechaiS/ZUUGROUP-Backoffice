@@ -25,7 +25,8 @@ function loader(stubs) {
       require(name) {
         if (name in stubs) return stubs[name];
         if (name.startsWith('@/server/validation/')) return load('src/' + name.slice(2) + '.ts');
-        if (name.startsWith('@/config/')) return load('src/' + name.slice(2) + '.ts');
+        if (name.startsWith('@/config/') || name === '@/server/db/transaction')
+          return load('src/' + name.slice(2) + '.ts');
         if (name.startsWith('./')) return load(path.resolve(path.dirname(file), name + '.ts'));
         throw new Error('Unexpected runtime dependency: ' + name);
       },

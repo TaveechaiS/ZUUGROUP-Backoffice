@@ -12,6 +12,7 @@ import type { Dashboard, DashboardExpiringLot, DashboardTask } from '@/types/api
 import { dashboardSections } from './sections';
 import { hiddenByScope } from '@/config/project-scope';
 import { mainOnly } from '@/server/operations/book-warehouse';
+import { TRANSACTION_LIMITS } from '@/server/db/transaction';
 
 const QUOTE_PENDING = 'รออนุมัติ';
 const QUOTE_EXPIRY_DAYS = 7;
@@ -331,7 +332,7 @@ export async function dashboardData(actor: Actor): Promise<Dashboard> {
           activity: activity.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() })),
         };
       },
-      { isolationLevel: 'RepeatableRead' },
+      { isolationLevel: 'RepeatableRead', ...TRANSACTION_LIMITS },
     ),
   );
 }
