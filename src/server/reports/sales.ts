@@ -7,6 +7,7 @@ import { sqlTableOrder } from '@/server/validation/table-sort';
 import { page, pageResult, query, seesCost, type Actor } from '@/server/operations/service';
 import { reportRange, likeOf } from './range';
 import type { SalesReportSummary } from '@/types/api/reports';
+import { isBookScope } from '@/config/project-scope';
 
 export const SALES_REPORT_VIEWS = [
   'summary',
@@ -140,7 +141,8 @@ export async function salesReport(actor: Actor, view: string, params: URLSearchP
   const base = v.from(sold);
   const where = Prisma.sql`s.sold_on BETWEEN ${from}::date AND ${to}::date AND ${search ? v.search(likeOf(search)) : Prisma.sql`true`} ${salesFilters(actor, params, Prisma.sql`(SELECT fc.territory_id FROM customers fc WHERE fc.id=s.customer_id)`, Prisma.sql`s.created_by_id`)} ${customerScope(actor, Prisma.sql`s.customer_id`)}`;
   const groupBy = v.group ? Prisma.sql`GROUP BY ${v.group}` : Prisma.empty;
-  const cost = seesCost(actor);
+  // PROJECT_SCOPE=book (TASK-321): no role gets cost of goods or profit (screen, CSV, API).
+  const cost = seesCost(actor) && !isBookScope();
   const costCols = !cost
     ? Prisma.empty
     : v.group

@@ -919,6 +919,58 @@ function bookAdjustmentScreens(book) {
     assert.equal(types.includes(kind), !book, `${book} type ${kind}`);
 }
 
+// TASK-321: GET /api/dashboard as the browser calls it, through the route handler.
+async function dashboardRoute(book) {
+  const { GET } = appLoader()('src/app/api/dashboard/route.ts');
+  for (const roleId of ['CEO', 'MANAGER']) {
+    identity = { id: crypto.randomUUID(), name: 'T-' + roleId, userRole: { roleId } };
+    const response = await GET(new NextRequest('http://localhost/api/dashboard'));
+    assert.equal(response.status, 200);
+    const keys = (await response.json()).data.tasks.map((task) => task.key);
+    assert.equal(keys.includes('ordersPending'), !(book && roleId === 'CEO'), `${book} ${roleId}`);
+  }
+}
+
+// TASK-321: cost of goods and profit in the sales report: API data, SQL, screen and CSV columns.
+async function salesReportCost(book) {
+  const statements = [];
+  const tx = {
+    async $queryRaw(sql) {
+      statements.push(sql.sql);
+      if (sql.sql.startsWith('SELECT count(*)::int AS total')) return [{ total: 1 }];
+      const row = { soldOn: today, orders: 1, quantity: 1, total: '107.00', net: '100.00' };
+      return [/AS profit/.test(sql.sql) ? { ...row, cost: '60.00', profit: '40.00' } : row];
+    },
+  };
+  const db = { $transaction: (fn) => fn(tx) };
+  const { salesReport, SALES_REPORT_VIEWS } = appLoader({
+    '@/server/db/prisma': { getPrismaClient: () => db },
+  })('src/server/reports/sales.ts');
+  for (const view of SALES_REPORT_VIEWS)
+    for (const roleId of ROLES) {
+      const label = `${book} ${view} ${roleId}`;
+      const shows = !book && ['ADMIN', 'ACCOUNTING_CFO'].includes(roleId);
+      statements.length = 0;
+      const result = json(
+        await salesReport({ id: crypto.randomUUID(), roleId }, view, new URLSearchParams()),
+      );
+      assert.equal(result.seesCost, shows, label);
+      for (const data of [result.summary, result.data[0]])
+        assert.deepEqual(['cost' in data, 'profit' in data], [shows, shows], label);
+      assert.equal(statements.some((s) => /AS (cost|profit)\b/.test(s.split(' FROM (')[0])), shows, label);
+      // The CSV exports the same columns as the table.
+      if (roleId !== 'ADMIN') continue;
+      const html = renderPage(
+        'src/components/reports/sales-report.tsx',
+        { view },
+        { get: () => result },
+      );
+      assert.ok(html.includes('ยอดขาย') || html.includes('ยอดรวม'), label);
+      for (const text of ['ต้นทุนขาย', 'กำไรขั้นต้น'])
+        assert.equal(html.includes(text), shows, `${label} ${text}`);
+    }
+}
+
 // TASK-321: what the dashboards say.
 function bookAdjustmentDashboards(boards, book) {
   const keys = (role) => boards[role].data.tasks.map((task) => task.key);
@@ -1113,6 +1165,8 @@ try {
   // ---- TASK-321 (book).
   bookAdjustmentDashboards(bookBoards, true);
   await documentRights(true);
+  await dashboardRoute(true);
+  await salesReportCost(true);
   bookAdjustmentScreens(true);
 
   // ---- Book: only Admin starts a customer request.
@@ -1144,6 +1198,8 @@ try {
   // ---- TASK-321: the full system is unchanged.
   bookAdjustmentDashboards(fullBoards, false);
   await documentRights(false);
+  await dashboardRoute(false);
+  await salesReportCost(false);
   bookAdjustmentScreens(false);
   for (const role of ['SALES', 'SUPERVISOR', 'MANAGER']) {
     const { status, calls } = await beginCustomerRequest(role);
