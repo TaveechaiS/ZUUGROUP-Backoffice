@@ -17,3 +17,8 @@ export type LoginResult =
 
 /** The login route returns { error } on failure, not the internal failure result. */
 export type LoginResponse = Extract<LoginResult, { ok: true }>;
+export type ChangePasswordRequest = {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+};

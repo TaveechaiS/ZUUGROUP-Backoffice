@@ -1,5 +1,14 @@
 # งานที่กำลังทำ
 
+## TASK-325 — ผู้ใช้เปลี่ยนรหัสผ่านของตนเอง (FR-03) — 2026-12-26
+
+- รอทดสอบหน้าจอ — IMPLEMENTED / WAITING_FOR_UAT (26 ธ.ค. 2569; ยังไม่ DONE): tsc + eslint ผ่าน; เทสต์ offline 24 ชุด (รวม test-change-password ใหม่) ผ่านทั้งโหมดปกติและ book; build โหมด book ผ่าน. ยังไม่ได้เปิดหน้าจริงและยังไม่ได้เปลี่ยนรหัสกับ Supabase จริง.
+- ผลตรวจ ADMIN CRUD โหมดเล่ม (อ่านโค้ด ยังไม่แก้): ผู้ใช้และลูกค้าครบ เพิ่ม/แก้/ลบ; สินค้าเพิ่ม/แก้ได้ แต่ไม่มีปุ่มลบ (และกู้คืน) บนหน้าจอ ทั้งที่ API DELETE /api/products/[id] มีอยู่.
+- OWNER_APPROVED 26 ธ.ค. 2569; branch devtee; commit ได้ ไม่ push; ไม่ใช้ --force; ไม่แตะ Dev/Main; ไม่แก้ schema/migration/.env.local; ไม่เปลี่ยนรหัสผ่านบัญชีใดในฐานข้อมูล).
+- ขอบเขต: เมนูที่ชื่อผู้ใช้บน topbar, หน้า /account/password, POST /api/auth/password, ประวัติ Audit (ใช้ตาราง audit_events เดิม), เทสต์ offline, Specs. ทุกบทบาท ทั้งสองโหมด.
+- ไฟล์: src/components/layout/{admin-shell,account-menu}.tsx, src/app/account/password/*, src/app/api/auth/password/route.ts, src/server/auth/change-password.ts, src/server/validation/auth.ts, src/types/api/auth.ts, src/config/audit.ts, scripts/test-change-password.mjs.
+- ตรวจอ่านอย่างเดียว (ไม่แก้): ADMIN เพิ่ม/แก้/ลบ ผู้ใช้ ลูกค้า สินค้า ในโหมดเล่ม (FR-04/05/07).
+
 ## TASK-324 — แก้ปิดท้าย: พิมพ์ใบเสนอราคา/ใบแจ้งหนี้, CSV รายงาน, คำอธิบายแดชบอร์ด — 2026-12-26
 
 - DONE (26 ธ.ค. 2569): เจ้าของแจ้งว่าทดสอบหน้าจอผ่าน. บันทึกด้านล่างเป็นประวัติก่อนทดสอบ.

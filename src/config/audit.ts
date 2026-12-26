@@ -16,6 +16,10 @@ export const AUDIT_ACTION_NAMES: Record<string, string> = {
   USER_RESTORED_AFTER_GUARD_FAILURE: 'กู้คืนผู้ใช้งานหลังตรวจสิทธิ์',
   PASSWORD_RESET_REQUESTED: 'ขอตั้งรหัสผ่านใหม่',
   PASSWORD_RESET: 'ตั้งรหัสผ่านใหม่',
+  PASSWORD_CHANGE_REQUESTED: 'ขอเปลี่ยนรหัสผ่านของตนเอง',
+  PASSWORD_CHANGE_REJECTED: 'รหัสผ่านเดิมไม่ถูกต้อง',
+  PASSWORD_CHANGE_FAILED: 'เปลี่ยนรหัสผ่านของตนเองไม่สำเร็จ',
+  PASSWORD_CHANGED: 'เปลี่ยนรหัสผ่านของตนเอง',
 };
 
 export function actionName(action: string) {

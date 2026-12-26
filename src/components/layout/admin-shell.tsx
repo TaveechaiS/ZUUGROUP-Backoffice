@@ -7,6 +7,7 @@ import { APP_CONFIG } from '@/config/app';
 import { ADMIN_PAGES, getAdminPage, type AdminPage } from '@/config/navigation';
 import { hiddenByScope } from '@/config/project-scope';
 import { Sidebar } from '@/components/layout/sidebar';
+import AccountMenu from '@/components/layout/account-menu';
 import ProductSecondarySidebar from '@/components/layout/product-secondary-sidebar';
 import CustomerSecondarySidebar from '@/components/layout/customer-secondary-sidebar';
 import UserSecondarySidebar from '@/components/layout/user-secondary-sidebar';
@@ -121,35 +122,37 @@ export function AdminShell({
               <h1 className="m-0 whitespace-nowrap text-lg leading-[1.35] poppins-bold text-[#111827] md:text-xl">
                 {outOfScope
                   ? 'ไม่พบข้อมูล'
-                  : stockSection
-                    ? 'สต็อก'
-                    : productSection
-                      ? 'สินค้า'
-                      : customerSection
-                        ? 'ลูกค้า'
-                        : userSection
-                          ? 'ผู้ใช้งาน'
-                          : territorySection
-                            ? 'ตั้งค่าระบบ'
-                            : promotionSection
-                              ? 'โปรโมชัน & ของแถม'
-                              : salesReportSection
-                                ? 'รายงานยอดขาย'
-                                : inventoryReportSection
-                                  ? 'รายงานคลังสินค้า'
-                                  : financeReportSection
-                                    ? 'รายงานการเงิน'
-                                    : quoteSection
-                                      ? 'ใบเสนอราคา'
-                                      : orderSection
-                                        ? 'ออเดอร์'
-                                        : billingSection
-                                          ? 'วางบิล & ลูกหนี้'
-                                          : purchasingSection
-                                            ? 'จัดซื้อ & ค่าใช้จ่าย'
-                                            : settingsSection
-                                              ? 'ตั้งค่าระบบ'
-                                              : page.label}
+                  : currentPath === '/account/password'
+                    ? 'บัญชีของฉัน'
+                    : stockSection
+                      ? 'สต็อก'
+                      : productSection
+                        ? 'สินค้า'
+                        : customerSection
+                          ? 'ลูกค้า'
+                          : userSection
+                            ? 'ผู้ใช้งาน'
+                            : territorySection
+                              ? 'ตั้งค่าระบบ'
+                              : promotionSection
+                                ? 'โปรโมชัน & ของแถม'
+                                : salesReportSection
+                                  ? 'รายงานยอดขาย'
+                                  : inventoryReportSection
+                                    ? 'รายงานคลังสินค้า'
+                                    : financeReportSection
+                                      ? 'รายงานการเงิน'
+                                      : quoteSection
+                                        ? 'ใบเสนอราคา'
+                                        : orderSection
+                                          ? 'ออเดอร์'
+                                          : billingSection
+                                            ? 'วางบิล & ลูกหนี้'
+                                            : purchasingSection
+                                              ? 'จัดซื้อ & ค่าใช้จ่าย'
+                                              : settingsSection
+                                                ? 'ตั้งค่าระบบ'
+                                                : page.label}
               </h1>
             </div>
             <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1.5 text-xs text-[#59677e] lg:gap-5">
@@ -187,20 +190,7 @@ export function AdminShell({
                 </svg>
               </span>
               <span className="h-7 w-px bg-[#8994a3] opacity-80 md:h-11.5" />
-              <span className="flex shrink-0 items-center gap-2.5 poppins-semibold">
-                <span
-                  className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-white bg-[#0875bb] text-xs poppins-semibold text-white md:h-9 md:w-9"
-                  aria-hidden="true"
-                >
-                  {account?.name.slice(0, 1) ?? 'U'}
-                </span>
-                <span className="hidden gap-px text-xs text-gray-900 md:grid">
-                  <strong>{account?.name ?? 'ผู้ใช้งาน'}</strong>
-                  <small className="text-xs poppins-regular text-gray-600">
-                    {account?.role ?? '-'}
-                  </small>
-                </span>
-              </span>
+              <AccountMenu name={account?.name ?? 'ผู้ใช้งาน'} role={account?.role ?? '-'} />
               <form action={logout}>
                 <button
                   type="submit"
@@ -253,6 +243,7 @@ export function AdminShell({
             <div className="flex min-w-0 flex-1 flex-col">
               {outOfScope ||
               currentPath === '/' ||
+              currentPath === '/account/password' ||
               showProductTable ||
               currentPath === '/products/stock' ||
               currentPath.startsWith('/products/stock/receipts/') ||
