@@ -1069,6 +1069,7 @@ try {
     '/customers/requests',
     '/customers/dashboard',
     '/customers/dashboard/create',
+    '/audit-logs',
   ]) {
     assert.ok(hiddenByScope(href), href);
     for (const role of ROLES) assert.equal(canSeePage(href, role), false, `${role} ${href}`);

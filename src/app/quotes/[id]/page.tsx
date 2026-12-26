@@ -1,6 +1,5 @@
 'use client';
 import PrintButton from '@/components/ui/print-button';
-import OrderTerm from '@/components/ui/order-term';
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -215,10 +214,8 @@ export default function Page() {
             </div>
           </div>
           {row.orderId && (
-            <div className="rounded-lg border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm text-[#344256]">
-              สร้าง
-              <OrderTerm />
-              แล้ว:{' '}
+            <div className="rounded-lg border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm text-[#344256] print:hidden">
+              สร้างออเดอร์แล้ว:{' '}
               <Link
                 href={`/orders/${row.orderId}`}
                 className="poppins-semibold text-[#1a58a7] hover:underline"
@@ -228,10 +225,9 @@ export default function Page() {
             </div>
           )}
           {expired && (
-            <p className="rounded-lg border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-600">
+            <p className="rounded-lg border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-600 print:hidden">
               เลยวันที่ใช้ได้ถึง ({dateOnly(row.validUntil)}) —
-              แก้วันที่ใช้ได้ถึงก่อนอนุมัติหรือสร้าง
-              <OrderTerm />
+              แก้วันที่ใช้ได้ถึงก่อนอนุมัติหรือสร้างออเดอร์
             </p>
           )}
           {row.returnReason && (
@@ -366,9 +362,8 @@ export default function Page() {
                     </table>
                   </div>
                   <Totals lines={row.lines ?? []} billDiscount={row.billDiscount} />
-                  <p className="mt-2 text-right text-xs text-[#718096]">
-                    ใบเสนอราคาไม่จองสต็อก — จองเมื่อสร้าง
-                    <OrderTerm />
+                  <p className="mt-2 text-right text-xs text-[#718096] print:hidden">
+                    ใบเสนอราคาไม่จองสต็อก — จองเมื่อสร้างออเดอร์
                   </p>
                 </Section>
               )}

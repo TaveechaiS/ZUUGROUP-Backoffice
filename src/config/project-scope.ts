@@ -21,6 +21,8 @@ export const BOOK_HIDDEN_PAGES = [
   // TASK-318: the book has one warehouse (MAIN); the other two do not exist.
   '/products/stock/marketing',
   '/products/stock/disposal',
+  // TASK-323: the screen is hidden; audit events are still recorded.
+  '/audit-logs',
 ];
 
 /** APIs outside the book: answered with 404. */
@@ -36,6 +38,7 @@ export const BOOK_HIDDEN_APIS = [
   // TASK-317: promotions do not exist in the book, including the form preview.
   '/api/promotions',
   '/api/promotion-preview',
+  '/api/audit-logs',
 ];
 
 /** Said when a promotion is sent to a quotation/order write in book scope (400). */

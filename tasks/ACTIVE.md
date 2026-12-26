@@ -1,8 +1,13 @@
 # งานที่กำลังทำ
 
+## TASK-323 — ซ่อน Audit Logs โหมดเล่ม, /settings, ข้อความตอนพิมพ์ใบเสนอราคา — 2026-12-26
+
+- รอทดสอบหน้าจอ — IMPLEMENTED / WAITING_FOR_UAT (26 ธ.ค. 2569; ยังไม่ DONE): tsc + eslint ผ่าน; เทสต์ offline 23 ชุดผ่านทั้งโหมดปกติและ book. สาเหตุ /audit-logs ว่าง: path ไม่อยู่ใน allowlist ของ admin-shell (ยังไม่แก้).
+- ขอบเขต (OWNER_APPROVED 26 ธ.ค. 2569; branch devtee; commit ได้ ไม่ push; ไม่ใช้ --force; ไม่แตะ Dev/Main; ไม่แก้ schema/migration/.env.local). ขอบเขต: src/config/project-scope.ts, src/app/settings/page.tsx, src/app/quotes/[id]/page.tsx, scripts/test-book-scope.mjs, Specs. หน้า /audit-logs ว่างในโหมดปกติ: หาสาเหตุและรายงานเท่านั้น ไม่แก้.
+
 ## TASK-322 — หน้าจอใช้คำว่า "ออเดอร์" แทน "คำสั่งซื้อ" — 2026-12-26
 
-- รอทดสอบหน้าจอ — IMPLEMENTED / WAITING_FOR_UAT (26 ธ.ค. 2569; ยังไม่ DONE): tsc + eslint ผ่าน; เทสต์ offline 23 ชุดผ่านทั้งโหมดปกติและ book; ยังไม่ได้ตรวจหน้าจอและตัวอย่างก่อนพิมพ์.
+- ทดสอบหน้าจอโหมดเล่มผ่าน (26 ธ.ค. 2569 เจ้าของแจ้ง). บันทึกเดิม: tsc + eslint ผ่าน; เทสต์ offline 23 ชุดผ่านทั้งโหมดปกติและ book.
 - ขอบเขต (OWNER_APPROVED 26 ธ.ค. 2569; branch devtee; commit ได้ ไม่ push; ไม่ใช้ --force; ไม่แตะ Dev/Main; ไม่ต่อฐานข้อมูล). ขอบเขต: ข้อความใน src/ ทั้งสองโหมด; ไม่เปลี่ยน "ใบสั่งซื้อ", route, API, key, เลข SO, ค่าสถานะ, schema, ข้อมูลใน DB; ส่วนที่พิมพ์ส่งลูกค้าคงคำว่า "คำสั่งซื้อ". เทสต์ scripts/test-book-scope.mjs ปรับข้อความตาม.
 
 ## TASK-321 — แก้จุดที่เจอจากการทดสอบหน้าจอโหมดเล่ม — 2026-12-26
