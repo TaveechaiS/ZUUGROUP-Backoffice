@@ -62,11 +62,12 @@ export default function Page() {
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<Record<string, unknown> | null>(null);
   const [confirm, setConfirm] = useState(false);
+  // The pending request was sent and not saved: the same request is kept for a retry.
+  const [failed, setFailed] = useState(false);
   const [alert, setAlert] = useState<'save' | 'cancel' | null>(null);
   const [savedCode, setSavedCode] = useState('');
   const [savedOrderId, setSavedOrderId] = useState('');
   const lock = useRef(false);
-  const attempted = useRef(false);
   const initialized = useRef(false);
   useEffect(() => {
     const controller = new AbortController();
@@ -182,7 +183,7 @@ export default function Page() {
       setError('กรุณาระบุวันผลิตไม่เกินวันนี้ และวันหมดอายุหลังวันผลิต');
       return;
     }
-    attempted.current = false;
+    setFailed(false);
     setPending({
       action: 'receive',
       idempotencyKey: crypto.randomUUID(),
@@ -205,7 +206,6 @@ export default function Page() {
   async function receive() {
     if (!pending || lock.current) return;
     lock.current = true;
-    attempted.current = true;
     setBusy(true);
     setError('');
     try {
@@ -223,8 +223,8 @@ export default function Page() {
       setConfirm(false);
       if (caught instanceof HttpError && caught.status < 500) {
         setPending(null);
-        attempted.current = false;
-      }
+        setFailed(false);
+      } else setFailed(true);
       setError(
         (caught instanceof Error ? caught.message : 'บันทึกรับเข้าไม่สำเร็จ') +
           ' หากผลคำขอยังไม่ชัดเจน ให้กดบันทึกเพื่อลองคำขอเดิมอีกครั้ง',
@@ -451,7 +451,7 @@ export default function Page() {
                 disabled={busy || Boolean(savedCode)}
                 className={primaryButtonClass}
               >
-                {busy ? 'กำลังบันทึก…' : pending ? 'ลองบันทึกอีกครั้ง' : 'บันทึก'}
+                {busy ? 'กำลังบันทึก…' : pending && failed ? 'ลองบันทึกอีกครั้ง' : 'บันทึก'}
               </button>
             </div>
           </form>
@@ -480,7 +480,7 @@ export default function Page() {
         onCancel={() => {
           if (!busy) {
             setConfirm(false);
-            if (!attempted.current) setPending(null);
+            if (!failed) setPending(null);
           }
         }}
         onConfirm={receive}

@@ -30,12 +30,15 @@ export default function UserTerritoryPicker({ value, onChange, initial }: {
     }, 200);
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [search, offset]);
+  // Show the name only: a territory's code can be its UUID. The saved value stays the id.
+  const shown = (initial && initial.id === value && !options.some((option) => option.id === value)
+    ? [initial, ...options] : options
+  ).map((option) => ({ id: option.id, code: option.name || option.code, name: '' }));
   return <div className="text-sm poppins-medium text-[#35465d]">
     <span>เขตขาย</span>
     <SearchCombobox field={{ key: 'territorySearch', label: 'เขตขาย', required: false }}
       value={value} onChange={onChange} invalid={false}
-      options={initial && initial.id === value && !options.some((option) => option.id === value)
-        ? [initial, ...options] : options}
+      options={shown}
       search={search} offset={offset} loading={loading} error={error} more={more}
       setSearch={setSearch} setOffset={setOffset} setLoading={setLoading} setError={setError} />
     <input type="hidden" name="territoryId" value={value} />

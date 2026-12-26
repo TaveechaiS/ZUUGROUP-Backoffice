@@ -1,3 +1,5 @@
+import { isBookScope } from './project-scope';
+
 /**
  * Roles that sell (TASK-313): they create quotations/orders, edit only their own
  * documents and see the customers of their own sales territory. SUPERVISOR is a
@@ -38,6 +40,17 @@ export const ORDER_ACTION_ROLES: Record<string, string[]> = {
   complete: ['ADMIN'],
   cancel: [...SELLER_ROLES, 'MANAGER', 'ADMIN'],
 };
+
+/**
+ * Who may run a quotation or order action in the current scope. PROJECT_SCOPE=book
+ * (TASK-321): Admin does not start a sale (create a document or convert a quotation).
+ */
+export function documentActionRoles(table: Record<string, string[]>, action: string) {
+  const roles = table[action] ?? [];
+  return isBookScope() && ['create', 'convert'].includes(action)
+    ? roles.filter((role) => role !== 'ADMIN')
+    : roles;
+}
 
 /** Roles that see cost and gross profit. CEO is deliberately not here (TASK-313). */
 export const COST_ROLES = ['ADMIN', 'ACCOUNTING_CFO'];

@@ -63,9 +63,14 @@ export function roleSelectable(roleId: string) {
   return !(isBookScope() && BOOK_HIDDEN_ROLES.includes(roleId));
 }
 
-/** Page roles that replace PAGE_ROLES in book scope: only Admin writes customers. */
+/**
+ * Page roles that replace PAGE_ROLES in book scope: only Admin writes customers, and
+ * Admin does not create quotations or orders (TASK-321).
+ */
 export const BOOK_PAGE_ROLES: Record<string, string[]> = {
   '/customers/create': ['ADMIN'],
+  '/quotes/create': ['SALES', 'SUPERVISOR'],
+  '/orders/create': ['SALES', 'SUPERVISOR'],
 };
 
 const under = (path: string, prefix: string) => path === prefix || path.startsWith(prefix + '/');

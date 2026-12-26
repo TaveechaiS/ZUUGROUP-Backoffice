@@ -341,7 +341,8 @@ export default function Page() {
                 </div>
                 <Totals lines={row.lines ?? []} billDiscount={row.billDiscount} />
                 <dl className="m-0 ml-auto mt-2 grid max-w-sm grid-cols-[1fr_auto] gap-x-6 gap-y-2 text-sm">
-                  {row.costAmount !== undefined && (
+                  {/* PROJECT_SCOPE=book (TASK-321): cost and profit are not shown. */}
+                  {!isBookScope() && row.costAmount !== undefined && (
                     <>
                       <dt className="text-[#65758b]">ต้นทุนที่จ่าย</dt>
                       <dd className="m-0 text-right">{money(row.costAmount)}</dd>

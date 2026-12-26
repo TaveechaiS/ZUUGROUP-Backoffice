@@ -20,6 +20,23 @@ const warehouses: ReportFilter = {
     ['DISPOSAL', 'คลังรอทำลาย'],
   ],
 };
+const MOVEMENT_KIND_OPTIONS = [
+  'รับเข้า',
+  'แก้รับเข้า',
+  'ขาย',
+  'โอนออก',
+  'โอนเข้า',
+  'ปรับยอด',
+  'ทำลายแล้ว',
+];
+const kinds: ReportFilter = { key: 'kind', label: 'ประเภท', options: MOVEMENT_KIND_OPTIONS };
+// PROJECT_SCOPE=book (TASK-321): no transfer or destroy, so they are not offered as types.
+const bookKinds: ReportFilter = {
+  ...kinds,
+  options: MOVEMENT_KIND_OPTIONS.filter(
+    (kind) => !['โอนออก', 'โอนเข้า', 'ทำลายแล้ว'].includes(kind),
+  ),
+};
 const product = (r: Row) => (
   <>
     <Link
@@ -88,14 +105,7 @@ const views = {
     ranged: true,
     searchPlaceholder: 'สินค้า ID รับเข้า หรือเลขล็อต',
     emptyTitle: 'ไม่พบความเคลื่อนไหวในช่วงวันที่นี้',
-    filters: [
-      {
-        key: 'kind',
-        label: 'ประเภท',
-        options: ['รับเข้า', 'แก้รับเข้า', 'ขาย', 'โอนออก', 'โอนเข้า', 'ปรับยอด', 'ทำลายแล้ว'],
-      },
-      warehouses,
-    ],
+    filters: [kinds, warehouses],
     columns: [
       { key: 'occurredAt', label: 'วันเวลา', render: (r) => dateTime(String(r.occurredAt)) },
       { key: 'kind', label: 'ประเภท', render: (r) => String(r.kind) },
@@ -201,7 +211,13 @@ export default function InventoryReport({ view }: { view: keyof typeof views }) 
       key={view}
       endpoint={'/api/reports/inventory/' + view}
       {...config}
-      filters={book ? config.filters?.filter((filter) => filter !== warehouses) : config.filters}
+      filters={
+        book
+          ? config.filters
+              ?.filter((filter) => filter !== warehouses)
+              .map((filter) => (filter === kinds ? bookKinds : filter))
+          : config.filters
+      }
       columns={
         book
           ? config.columns.filter((column) => !WAREHOUSE_LABELS.includes(column.label))

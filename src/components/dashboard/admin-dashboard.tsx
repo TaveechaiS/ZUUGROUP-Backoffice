@@ -545,13 +545,16 @@ export default function AdminDashboard() {
                       }
                       hint={`${num(data.sales.converted)} จาก ${num(data.sales.quotes)} ใบ`}
                     />
-                    <Mini
-                      label="กำไรขั้นต้น"
-                      value={money(data.sales.profit)}
-                      hint={`${share(Number(data.sales.profit), Number(data.sales.net))} ของยอดก่อน VAT · ต้นทุนขาย ${money(data.sales.cost)}${hiddenByScope('/promotions') ? '' : ` · ของแถม ${money(data.sales.giftCost)}`}`}
-                      tone={Number(data.sales.profit) < 0 ? 'text-red-600' : 'text-emerald-600'}
-                      href="/reports/sales/products"
-                    />
+                    {/* PROJECT_SCOPE=book (TASK-321): cost of goods and profit are not shown. */}
+                    {!isBookScope() && (
+                      <Mini
+                        label="กำไรขั้นต้น"
+                        value={money(data.sales.profit)}
+                        hint={`${share(Number(data.sales.profit), Number(data.sales.net))} ของยอดก่อน VAT · ต้นทุนขาย ${money(data.sales.cost)}${hiddenByScope('/promotions') ? '' : ` · ของแถม ${money(data.sales.giftCost)}`}`}
+                        tone={Number(data.sales.profit) < 0 ? 'text-red-600' : 'text-emerald-600'}
+                        href="/reports/sales/products"
+                      />
+                    )}
                     <Mini
                       label="ยอดเฉลี่ยต่อบิล"
                       value={
@@ -826,8 +829,10 @@ export default function AdminDashboard() {
 
           <Section
             section="stock"
-            title="จัดซื้อและคลัง"
-            description="ใบสั่งซื้อ คงเหลือ อายุล็อต และการตรวจนับ"
+            title={isBookScope() ? 'คลังสินค้า' : 'จัดซื้อและคลัง'}
+            description={
+              isBookScope() ? 'คงเหลือและอายุล็อต' : 'ใบสั่งซื้อ คงเหลือ อายุล็อต และการตรวจนับ'
+            }
             query={query}
             summary={
               <div className="grid gap-6 lg:grid-cols-3">

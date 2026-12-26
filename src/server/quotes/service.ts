@@ -38,7 +38,7 @@ import { QUOTE_DISPLAY_STATUSES, QUOTE_VALID_DAYS } from '@/config/quotes';
 import { assertEditableInBookScope, evaluatePromotion, promotionIdOf } from '@/server/promotions/apply';
 import { linePrice, saleProduct } from '@/server/operations/pricing';
 import type { QuoteLine, QuoteRow } from '@/types/api/quotes';
-import { isSeller, QUOTE_ACTION_ROLES } from '@/config/roles';
+import { documentActionRoles, isSeller, QUOTE_ACTION_ROLES } from '@/config/roles';
 
 const Q = {
   pending: 'รออนุมัติ',
@@ -121,7 +121,7 @@ async function applyQuotePromotion(
 export async function quoteWrite(actor: Actor, raw: unknown, quoteId?: string) {
   const b = object(raw),
     action = quoteId ? str(b.action, 'คำสั่ง') : 'create';
-  allow(actor, QUOTE_ACTION_ROLES[action] ?? []);
+  allow(actor, documentActionRoles(QUOTE_ACTION_ROLES, action));
   return command(actor, b, `quotes.${action}`, async (tx) => {
     const today = bangkokDay();
     if (action === 'create') {

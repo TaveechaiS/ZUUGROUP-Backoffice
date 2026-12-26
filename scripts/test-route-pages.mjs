@@ -88,7 +88,7 @@ for (const recordModule of definitions) {
     );
     const service = fs.readFileSync('src/server/operations/service.ts', 'utf8');
     const roles = fs.readFileSync('src/config/roles.ts', 'utf8');
-    assert.ok(service.includes('allow(actor, ORDER_ACTION_ROLES[action]'));
+    assert.ok(service.includes('allow(actor, documentActionRoles(ORDER_ACTION_ROLES, action)'));
     assert.ok(roles.includes("approve: ['MANAGER']") && roles.includes("complete: ['ADMIN']"));
     continue;
   }
@@ -109,7 +109,7 @@ for (const recordModule of definitions) {
     assert.ok(
       fs
         .readFileSync('src/server/quotes/service.ts', 'utf8')
-        .includes('allow(actor, QUOTE_ACTION_ROLES[action]') &&
+        .includes('allow(actor, documentActionRoles(QUOTE_ACTION_ROLES, action)') &&
         fs.readFileSync('src/config/roles.ts', 'utf8').includes('approve: QUOTE_APPROVER_ROLES'),
     );
     continue;

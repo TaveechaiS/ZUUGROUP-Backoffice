@@ -592,23 +592,72 @@ async function oneWarehouse() {
   oneWarehouseScreens(ids);
 }
 
+// A screen once its data arrived (Get answered synchronously, effects run once).
+const thenable = (value) => {
+  const chain = {
+    then(ok) {
+      ok(value);
+      return chain;
+    },
+    catch: () => chain,
+    finally(done) {
+      done();
+      return chain;
+    },
+  };
+  return chain;
+};
+const silent = { then: () => silent, catch: () => silent, finally: () => silent };
+function renderPage(file, props, { get, append, open, search = '', id } = {}) {
+  const run = new Set();
+  let first = true;
+  const app = appLoader(
+    {
+      react: {
+        ...React,
+        useEffect(fn, deps) {
+          const key = fn.toString() + JSON.stringify(deps);
+          if (!run.has(key)) {
+            run.add(key);
+            fn();
+          }
+        },
+        // open: the first state of the lot list is "is it expanded".
+        useState: (init) => {
+          const value = open && first && init === false ? true : init;
+          first = false;
+          return React.useState(value);
+        },
+      },
+      'next/navigation': {
+        useRouter: () => ({ push() {}, refresh() {} }),
+        useParams: () => ({ id }),
+        notFound() {
+          throw Error('notFound');
+        },
+      },
+      '@/service/http': {
+        Get: (url) => {
+          const value = get?.(url);
+          return value === undefined ? silent : thenable(value);
+        },
+        Post: () => silent,
+        HttpError: class extends Error {},
+      },
+      '@/components/ui/route-data': {
+        useRouteData: () => ({ isAdmin: true, actorId: 'a' }),
+      },
+    },
+    false,
+    { setTimeout: (fn) => (fn(), 0), clearTimeout() {}, window: { location: { search } } },
+    append,
+  );
+  const page = app(file);
+  return renderToStaticMarkup(React.createElement(append ? page.__tested : page.default, props));
+}
+
 // TASK-318: what each screen renders once its data arrived, in both modes.
 function oneWarehouseScreens(ids) {
-  const thenable = (value) => {
-    const chain = {
-      then(ok) {
-        ok(value);
-        return chain;
-      },
-      catch: () => chain,
-      finally(done) {
-        done();
-        return chain;
-      },
-    };
-    return chain;
-  };
-  const silent = { then: () => silent, catch: () => silent, finally: () => silent };
   const lot = (balances) => ({
     id: ids.lot,
     receiptCode: 'GR-1',
@@ -630,53 +679,7 @@ function oneWarehouseScreens(ids) {
     quantity: 4,
     unit: 'box',
   };
-  function render(file, props, { get, append, open, search = '' } = {}) {
-    const run = new Set();
-    let first = true;
-    const app = appLoader(
-      {
-        react: {
-          ...React,
-          useEffect(fn, deps) {
-            const key = fn.toString() + JSON.stringify(deps);
-            if (!run.has(key)) {
-              run.add(key);
-              fn();
-            }
-          },
-          // open: the first state of the lot list is "is it expanded".
-          useState: (init) => {
-            const value = open && first && init === false ? true : init;
-            first = false;
-            return React.useState(value);
-          },
-        },
-        'next/navigation': {
-          useRouter: () => ({ push() {}, refresh() {} }),
-          useParams: () => ({ id: ids.lot }),
-          notFound() {
-            throw Error('notFound');
-          },
-        },
-        '@/service/http': {
-          Get: (url) => {
-            const value = get?.(url);
-            return value === undefined ? silent : thenable(value);
-          },
-          Post: () => silent,
-          HttpError: class extends Error {},
-        },
-        '@/components/ui/route-data': {
-          useRouteData: () => ({ isAdmin: true, actorId: 'a' }),
-        },
-      },
-      false,
-      { setTimeout: (fn) => (fn(), 0), clearTimeout() {}, window: { location: { search } } },
-      append,
-    );
-    const page = app(file);
-    return renderToStaticMarkup(React.createElement(append ? page.__tested : page.default, props));
-  }
+  const render = (file, props, options) => renderPage(file, props, { ...options, id: ids.lot });
   const headers = (html) => [...html.matchAll(/<th[^>]*>(.*?)<\/th>/g)].map((m) => m[1].replace(/<[^>]+>/g, ''));
   const WAREHOUSE_HEADERS = ['คลัง', 'คลังหลัก', 'คลังการตลาด', 'คลังรอทำลาย', 'คงเหลือแยกคลัง'];
 
@@ -792,6 +795,145 @@ function oneWarehouseScreens(ids) {
   }
 }
 
+// TASK-321: who may start or approve a document, at the server (stubbed database).
+async function documentRights(book) {
+  const app = appLoader();
+  const { quoteWrite } = app('src/server/quotes/service.ts');
+  const { orderWrite } = app('src/server/operations/service.ts');
+  const actor = (roleId) => ({ id: crypto.randomUUID(), name: 'T-' + roleId, roleId });
+  // 403 = refused by role; anything else means the role passed and the stub database answered.
+  const refused = async (run) => {
+    try {
+      await run();
+      return false;
+    } catch (error) {
+      return error.status === 403;
+    }
+  };
+  const id = crypto.randomUUID();
+  const body = (action) => ({ action, idempotencyKey: crypto.randomUUID(), reason: 'test' });
+  const startsSale = {
+    quoteCreate: (role) => () => quoteWrite(actor(role), body()),
+    quoteConvert: (role) => () => quoteWrite(actor(role), body('convert'), id),
+    orderCreate: (role) => () => orderWrite(actor(role), body()),
+  };
+  for (const [label, run] of Object.entries(startsSale)) {
+    assert.equal(await refused(run('ADMIN')), book, `${book} ADMIN ${label}`);
+    for (const role of ['SALES', 'SUPERVISOR'])
+      assert.equal(await refused(run(role)), false, `${book} ${role} ${label}`);
+  }
+  assert.equal(await refused(() => orderWrite(actor('ADMIN'), body('complete'), id)), false);
+  // Orders are approved by MANAGER only; quotations by MANAGER and CEO.
+  for (const role of ROLES) {
+    assert.equal(
+      await refused(() => orderWrite(actor(role), body('approve'), id)),
+      role !== 'MANAGER',
+      `${book} ${role} approves an order`,
+    );
+    assert.equal(
+      await refused(() => quoteWrite(actor(role), body('approve'), id)),
+      !['MANAGER', 'CEO'].includes(role),
+      `${book} ${role} approves a quotation`,
+    );
+  }
+}
+
+// TASK-321: create pages, menus, convert button, report types and cost rows on screen.
+function bookAdjustmentScreens(book) {
+  const id = crypto.randomUUID();
+  const options = (roleId) => ({
+    data: {
+      products: [],
+      customers: [],
+      warehouses: [],
+      users: [],
+      actor: { id: 'a', roleId, name: 'A' },
+      policy: { saleMonths: 0, donationMonths: 0, warningDays: 0 },
+    },
+  });
+  const answer = (roleId, row) => (url) =>
+    url.startsWith('/api/inventory?view=options') ? options(roleId) : row && { data: row };
+  for (const [kind, name] of [
+    ['quotes', 'ใบเสนอราคา'],
+    ['orders', 'คำสั่งซื้อ'],
+  ]) {
+    for (const role of ['ADMIN', 'SALES', 'CEO']) {
+      const html = renderPage(`src/app/${kind}/create/page.tsx`, {}, { get: answer(role) });
+      const denied = role === 'CEO' || (role === 'ADMIN' && book);
+      assert.equal(html.includes('บัญชีนี้ไม่มีสิทธิ์สร้าง' + name), denied, `${role} ${kind}`);
+      assert.equal(canSeePage(`/${kind}/create`, role), !denied, `${role} /${kind}/create`);
+      const menu = renderToStaticMarkup(
+        React.createElement(
+          appLoader({ 'next/navigation': { usePathname: () => '/' + kind } })(
+            'src/components/layout/sales-document-secondary-sidebar.tsx',
+          ).default,
+          { parentHref: '/' + kind, roleId: role },
+        ),
+      );
+      assert.equal(menu.includes(`href="/${kind}/create"`), !denied, `${role} ${kind} menu`);
+    }
+  }
+  // An approved quotation: ADMIN has no convert button in the book, the seller keeps it.
+  const quote = {
+    id,
+    code: 'QT-T',
+    status: 'อนุมัติ',
+    displayStatus: 'อนุมัติ',
+    workflowManaged: true,
+    orderId: null,
+    createdById: 'a',
+    validUntil: '2099-01-01',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    amount: '10.00',
+    billDiscount: '0',
+    lines: [],
+  };
+  for (const role of ['ADMIN', 'SALES']) {
+    const html = renderPage('src/app/quotes/[id]/page.tsx', {}, { id, get: answer(role, quote) });
+    assert.ok(html.includes('QT-T'), 'quote detail rendered');
+    assert.equal(
+      />\s*สร้างคำสั่งซื้อ\s*<\/button>/.test(html),
+      !(book && role === 'ADMIN'),
+      `${book} ${role} convert button`,
+    );
+  }
+  const order = {
+    ...quote,
+    code: 'SO-T',
+    status: 'อนุมัติ',
+    costAmount: '6.00',
+    grossProfit: '4.00',
+  };
+  const detail = renderPage('src/app/orders/[id]/page.tsx', {}, { id, get: answer('ADMIN', order) });
+  assert.ok(detail.includes('จัดของและตัดคลัง'), 'ADMIN still completes the order');
+  for (const text of ['ต้นทุนที่จ่าย', 'ผลต่างยอดขายกับต้นทุน'])
+    assert.equal(detail.includes(text), !book, `${book} order ${text}`);
+  const movements = renderPage('src/components/reports/inventory-report.tsx', {
+    view: 'movements',
+  });
+  const types = [...movements.matchAll(/<option[^>]*>([^<]*)<\/option>/g)].map((m) => m[1]);
+  for (const kind of ['รับเข้า', 'แก้รับเข้า', 'ขาย', 'ปรับยอด'])
+    assert.ok(types.includes(kind), `${book} type ${kind}`);
+  for (const kind of ['โอนออก', 'โอนเข้า', 'ทำลายแล้ว'])
+    assert.equal(types.includes(kind), !book, `${book} type ${kind}`);
+}
+
+// TASK-321: what the dashboards say.
+function bookAdjustmentDashboards(boards, book) {
+  const keys = (role) => boards[role].data.tasks.map((task) => task.key);
+  assert.equal(keys('CEO').includes('ordersPending'), !book, 'CEO pending orders');
+  assert.ok(keys('CEO').includes('quotes'), 'CEO keeps the quotation approvals');
+  assert.ok(keys('MANAGER').includes('ordersPending'), 'MANAGER keeps the order approvals');
+  const { html } = boards.ADMIN;
+  assert.equal(html.includes('จัดซื้อและคลัง'), !book, 'stock section title');
+  assert.equal(html.includes('ใบสั่งซื้อ คงเหลือ อายุล็อต และการตรวจนับ'), !book);
+  assert.equal(html.includes('คงเหลือและอายุล็อต'), book);
+  for (const text of ['กำไรขั้นต้น', 'ต้นทุนขาย'])
+    assert.equal(html.includes(text), !book, `${book} ADMIN dashboard ${text}`);
+  assert.ok(html.includes('มูลค่าคงคลัง (ต้นทุน)'), 'stock value stays');
+}
+
 const visibleMatrix = () =>
   ROLES.flatMap((role) =>
     ADMIN_PAGES.map((page) => `${role} ${page.href} ${canSeePage(page.href, role)}`),
@@ -854,9 +996,7 @@ try {
   for (const href of [
     '/',
     '/quotes',
-    '/quotes/create',
     '/orders',
-    '/orders/create',
     '/customers',
     '/customers/create',
     '/products',
@@ -970,6 +1110,11 @@ try {
     } else assert.deepEqual(requested, []);
   }
 
+  // ---- TASK-321 (book).
+  bookAdjustmentDashboards(bookBoards, true);
+  await documentRights(true);
+  bookAdjustmentScreens(true);
+
   // ---- Book: only Admin starts a customer request.
   for (const role of ['SALES', 'SUPERVISOR', 'MANAGER']) {
     const { status, body, calls } = await beginCustomerRequest(role);
@@ -996,6 +1141,10 @@ try {
   assert.ok(fullBoards.ADMIN.html.includes('ทุกคลัง'), 'full admin keeps the all-warehouse hint');
   assert.ok(/<th[^>]*>(?:<[^>]+>)*คลัง</.test(fullBoards.ADMIN.html), 'full warehouse column');
   assert.ok(fullBoards.ADMIN.html.includes('โปรโมชันใช้งาน'), 'full admin keeps promotion card');
+  // ---- TASK-321: the full system is unchanged.
+  bookAdjustmentDashboards(fullBoards, false);
+  await documentRights(false);
+  bookAdjustmentScreens(false);
   for (const role of ['SALES', 'SUPERVISOR', 'MANAGER']) {
     const { status, calls } = await beginCustomerRequest(role);
     assert.equal(status, 201, 'full ' + role + ' begin');

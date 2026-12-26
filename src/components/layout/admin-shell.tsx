@@ -116,9 +116,9 @@ export function AdminShell({
           ref={topbarRef}
           className="sticky top-[var(--main-sidebar-height,0px)] z-[5] border-t-[10px] border-blue-700 bg-blue-700 md:top-0 print:hidden"
         >
-          <header className="relative flex min-h-20 items-center justify-between gap-3 border-b border-[#d7e3f0] bg-blue-50 px-4 py-2.5 md:min-h-18 md:gap-6 md:rounded-tl-[25px] md:px-7.5 md:py-0">
-            <div className="min-w-0 flex-1">
-              <h1 className="m-0 break-words text-lg leading-[1.35] poppins-bold text-[#111827] md:text-xl">
+          <header className="relative flex min-h-20 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-[#d7e3f0] bg-blue-50 px-4 py-2.5 md:min-h-18 md:gap-x-6 md:rounded-tl-[25px] md:px-7.5">
+            <div className="grow">
+              <h1 className="m-0 whitespace-nowrap text-lg leading-[1.35] poppins-bold text-[#111827] md:text-xl">
                 {outOfScope
                   ? 'ไม่พบข้อมูล'
                   : stockSection
@@ -152,7 +152,7 @@ export function AdminShell({
                                               : page.label}
               </h1>
             </div>
-            <div className="flex shrink-0 items-center gap-1.5 text-xs text-[#59677e] md:gap-5">
+            <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1.5 text-xs text-[#59677e] lg:gap-5">
               <time
                 className="flex items-center gap-1 whitespace-nowrap md:gap-[9px] md:text-sm"
                 dateTime={new Date().toISOString().slice(0, 10)}

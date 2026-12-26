@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ADMIN_PAGES } from '@/config/navigation';
-import { SELLER_ROLES } from '@/config/roles';
+import { canSeePage } from '@/config/access';
 import SecondarySidebarFrame from '@/components/layout/secondary-sidebar-frame';
 
 export default function SalesDocumentSecondarySidebar({
@@ -17,9 +17,7 @@ export default function SalesDocumentSecondarySidebar({
   const quote = parentHref === '/quotes';
   const creating = pathname === `${parentHref}/create`;
   const billing = parentHref === '/billing';
-  const canCreate = (billing ? ['ADMIN', 'ACCOUNTING_CFO'] : ['ADMIN', ...SELLER_ROLES]).includes(
-    roleId,
-  );
+  const canCreate = canSeePage(`${parentHref}/create`, roleId);
   const pages = [
     {
       href: parentHref,

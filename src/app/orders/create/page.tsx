@@ -8,7 +8,7 @@ import LoadingComponent from '@/components/ui/loading-component';
 import SuccessAlertComponent from '@/components/ui/success-alert-component';
 import ConfirmationDialog from '@/components/ui/confirmation-dialog';
 import DocumentForm, { type DocumentDraft } from '@/components/sales/document-form';
-import { SELLER_ROLES } from '@/config/roles';
+import { documentActionRoles, ORDER_ACTION_ROLES } from '@/config/roles';
 
 export default function Page() {
   const router = useRouter();
@@ -49,7 +49,9 @@ export default function Page() {
     }
   }
 
-  const canCreate = [...SELLER_ROLES, 'ADMIN'].includes(options?.actor.roleId ?? '');
+  const canCreate = documentActionRoles(ORDER_ACTION_ROLES, 'create').includes(
+    options?.actor.roleId ?? '',
+  );
 
   return (
     <section

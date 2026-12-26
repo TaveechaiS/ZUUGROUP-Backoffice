@@ -13,7 +13,12 @@ import NotFoundComponent from '@/components/ui/not-found-component';
 import SuccessAlertComponent from '@/components/ui/success-alert-component';
 import ConfirmationDialog from '@/components/ui/confirmation-dialog';
 import DocumentForm, { type DocumentDraft } from '@/components/sales/document-form';
-import { isSeller, QUOTE_APPROVER_ROLES } from '@/config/roles';
+import {
+  documentActionRoles,
+  isSeller,
+  QUOTE_ACTION_ROLES,
+  QUOTE_APPROVER_ROLES,
+} from '@/config/roles';
 import { isBookScope } from '@/config/project-scope';
 import {
   Item,
@@ -163,7 +168,11 @@ export default function Page() {
     open && [...QUOTE_APPROVER_ROLES, 'ADMIN'].includes(role) && status !== 'ส่งกลับแก้ไข';
   const canCancel = open && salesOwn && (seller || ['MANAGER', 'ADMIN'].includes(role));
   const canConvert =
-    open && status === 'อนุมัติ' && !expired && (role === 'ADMIN' || (seller && isCreator));
+    open &&
+    status === 'อนุมัติ' &&
+    !expired &&
+    documentActionRoles(QUOTE_ACTION_ROLES, 'convert').includes(role) &&
+    (role === 'ADMIN' || isCreator);
 
   return (
     <section

@@ -53,7 +53,12 @@ import {
   BOOK_WAREHOUSE_NAME,
   isBookScope,
 } from '@/config/project-scope';
-import { COST_ROLES, isSeller, ORDER_ACTION_ROLES } from '@/config/roles';
+import {
+  COST_ROLES,
+  documentActionRoles,
+  isSeller,
+  ORDER_ACTION_ROLES,
+} from '@/config/roles';
 import { TRANSACTION_LIMITS } from '@/server/db/transaction';
 export type Actor = { id: string; roleId: string; name: string };
 export type Tx = Prisma.TransactionClient;
@@ -1133,7 +1138,7 @@ export async function createOrder(
 export async function orderWrite(actor: Actor, raw: unknown, orderId?: string) {
   const b = object(raw),
     action = orderId ? str(b.action, 'คำสั่ง') : 'create';
-  allow(actor, ORDER_ACTION_ROLES[action] ?? []);
+  allow(actor, documentActionRoles(ORDER_ACTION_ROLES, action));
   return command(actor, b, `orders.${action}`, async (tx) => {
     if (action === 'create')
       return {

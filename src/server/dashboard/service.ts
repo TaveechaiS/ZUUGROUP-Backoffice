@@ -10,7 +10,7 @@ import { sold } from '@/server/reports/sales';
 import { uninvoiced } from './admin';
 import type { Dashboard, DashboardExpiringLot, DashboardTask } from '@/types/api/reports';
 import { dashboardSections } from './sections';
-import { hiddenByScope } from '@/config/project-scope';
+import { hiddenByScope, isBookScope } from '@/config/project-scope';
 import { mainOnly } from '@/server/operations/book-warehouse';
 import { TRANSACTION_LIMITS } from '@/server/db/transaction';
 
@@ -223,14 +223,16 @@ export async function dashboardData(actor: Actor): Promise<Dashboard> {
             tone: quotes.late ? 'danger' : 'warning',
             hint: hint(quotes),
           });
-          tasks.unshift({
-            key: 'ordersPending',
-            label: 'คำสั่งซื้อรออนุมัติ',
-            count: orders.count,
-            href: '/orders?status=' + encodeURIComponent('รอตรวจ'),
-            tone: orders.late ? 'danger' : 'warning',
-            hint: hint(orders),
-          });
+          // PROJECT_SCOPE=book (TASK-321): only MANAGER approves orders, so the CEO has no such task.
+          if (!(company && isBookScope()))
+            tasks.unshift({
+              key: 'ordersPending',
+              label: 'คำสั่งซื้อรออนุมัติ',
+              count: orders.count,
+              href: '/orders?status=' + encodeURIComponent('รอตรวจ'),
+              tone: orders.late ? 'danger' : 'warning',
+              hint: hint(orders),
+            });
         }
         if (manager || company || supervisor) {
           // `scope` limits a SUPERVISOR to its territory; MANAGER/CEO see every seller and territory.
