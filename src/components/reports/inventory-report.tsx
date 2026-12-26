@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { csvCount, csvMoney } from '@/components/reports/csv';
 import StatusBadge from '@/components/ui/status-badge';
 import ReportTable, {
   count,
@@ -85,18 +86,57 @@ const views = {
     emptyTitle: 'ไม่พบสินค้า',
     columns: [
       { key: 'name', label: 'สินค้า', render: product },
-      { key: 'main', label: 'คลังหลัก', align: 'right', render: units('main') },
-      { key: null, label: 'จอง', align: 'right', render: (r) => count(r.reserved) },
-      { key: 'available', label: 'พร้อมขาย', align: 'right', render: (r) => count(r.available) },
-      { key: 'marketing', label: 'คลังการตลาด', align: 'right', render: (r) => count(r.marketing) },
-      { key: 'disposal', label: 'คลังรอทำลาย', align: 'right', render: (r) => count(r.disposal) },
-      { key: 'quantity', label: 'คงเหลือรวม', align: 'right', render: units('quantity') },
+      {
+        key: 'main',
+        label: 'คลังหลัก',
+        align: 'right',
+        render: units('main'),
+        csv: (r) => csvCount(r.main),
+        unit: true,
+      },
+      {
+        key: null,
+        label: 'จอง',
+        align: 'right',
+        render: (r) => count(r.reserved),
+        csv: (r) => csvCount(r.reserved),
+      },
+      {
+        key: 'available',
+        label: 'พร้อมขาย',
+        align: 'right',
+        render: (r) => count(r.available),
+        csv: (r) => csvCount(r.available),
+      },
+      {
+        key: 'marketing',
+        label: 'คลังการตลาด',
+        align: 'right',
+        render: (r) => count(r.marketing),
+        csv: (r) => csvCount(r.marketing),
+      },
+      {
+        key: 'disposal',
+        label: 'คลังรอทำลาย',
+        align: 'right',
+        render: (r) => count(r.disposal),
+        csv: (r) => csvCount(r.disposal),
+      },
+      {
+        key: 'quantity',
+        label: 'คงเหลือรวม',
+        align: 'right',
+        render: units('quantity'),
+        csv: (r) => csvCount(r.quantity),
+        unit: true,
+      },
       {
         key: 'value',
         label: 'มูลค่าต้นทุน (บาท)',
         align: 'right',
         costOnly: true,
         render: (r) => money(r.value),
+        csv: (r) => csvMoney(r.value),
       },
     ],
   },
@@ -116,6 +156,8 @@ const views = {
         key: 'quantity',
         label: 'จำนวน',
         align: 'right',
+        csv: (r) => csvCount(r.quantity),
+        unit: true,
         render: (r) => (
           <span className={Number(r.quantity) < 0 ? 'text-red-600' : 'text-emerald-600'}>
             {Number(r.quantity) > 0 ? '+' : ''}
@@ -148,7 +190,14 @@ const views = {
       { key: null, label: 'ID รับเข้า / ล็อต', render: lot },
       { key: 'expiresOn', label: 'วันหมดอายุ', render: (r) => dateOnly(String(r.expiresOn)) },
       { key: 'warehouseName', label: 'คลัง', render: (r) => String(r.warehouseName) },
-      { key: 'quantity', label: 'คงเหลือ', align: 'right', render: units('quantity') },
+      {
+        key: 'quantity',
+        label: 'คงเหลือ',
+        align: 'right',
+        render: units('quantity'),
+        csv: (r) => csvCount(r.quantity),
+        unit: true,
+      },
       {
         key: null,
         label: 'สถานะ',
@@ -163,11 +212,43 @@ const views = {
     filters: [{ key: 'status', label: 'สถานะ', options: ['สินค้าใกล้หมด', 'สินค้าหมด'] }],
     columns: [
       { key: 'name', label: 'สินค้า', render: product },
-      { key: 'main', label: 'คลังหลัก', align: 'right', render: units('main') },
-      { key: null, label: 'จอง', align: 'right', render: (r) => count(r.reserved) },
-      { key: 'available', label: 'พร้อมขาย', align: 'right', render: (r) => count(r.available) },
-      { key: null, label: 'คลังการตลาด', align: 'right', render: (r) => count(r.marketing) },
-      { key: 'quantity', label: 'คงเหลือรวม', align: 'right', render: units('quantity') },
+      {
+        key: 'main',
+        label: 'คลังหลัก',
+        align: 'right',
+        render: units('main'),
+        csv: (r) => csvCount(r.main),
+        unit: true,
+      },
+      {
+        key: null,
+        label: 'จอง',
+        align: 'right',
+        render: (r) => count(r.reserved),
+        csv: (r) => csvCount(r.reserved),
+      },
+      {
+        key: 'available',
+        label: 'พร้อมขาย',
+        align: 'right',
+        render: (r) => count(r.available),
+        csv: (r) => csvCount(r.available),
+      },
+      {
+        key: null,
+        label: 'คลังการตลาด',
+        align: 'right',
+        render: (r) => count(r.marketing),
+        csv: (r) => csvCount(r.marketing),
+      },
+      {
+        key: 'quantity',
+        label: 'คงเหลือรวม',
+        align: 'right',
+        render: units('quantity'),
+        csv: (r) => csvCount(r.quantity),
+        unit: true,
+      },
       { key: null, label: 'สถานะ', render: (r) => <StatusBadge value={String(r.status)} /> },
     ],
   },

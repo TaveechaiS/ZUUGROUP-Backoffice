@@ -1,5 +1,6 @@
 'use client';
 import PrintButton from '@/components/ui/print-button';
+import { APP_CONFIG } from '@/config/app';
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -52,7 +53,7 @@ const doneText: Record<string, string> = {
   return: 'ส่งกลับแก้ไขแล้ว',
   cancel: 'ยกเลิกใบเสนอราคาแล้ว',
 };
-const cellClass = 'px-4 py-3 align-top';
+const cellClass = 'px-4 py-3 align-top print:px-2 print:py-2';
 
 export default function Page() {
   const params = useParams<{ id: string }>();
@@ -197,6 +198,10 @@ export default function Page() {
       )}
       {row && options && (
         <>
+          <header className="hidden border-b border-[#d9e3ee] pb-3 print:flex print:items-end print:justify-between">
+            <p className="text-xl poppins-bold text-[#26364b]">{APP_CONFIG.name}</p>
+            <p className="text-xl poppins-semibold text-[#26364b]">ใบเสนอราคา</p>
+          </header>
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">
               <p className="text-sm poppins-medium text-[#1a58a7]">{row.code}</p>
@@ -232,7 +237,7 @@ export default function Page() {
           )}
           {row.returnReason && (
             <div
-              className={`rounded-lg border px-4 py-3 text-sm ${status === 'ส่งกลับแก้ไข' ? 'border-orange-100 bg-orange-50' : 'border-red-100 bg-red-50'}`}
+              className={`rounded-lg border px-4 py-3 text-sm print:hidden ${status === 'ส่งกลับแก้ไข' ? 'border-orange-100 bg-orange-50' : 'border-red-100 bg-red-50'}`}
             >
               <p
                 className={`poppins-semibold ${status === 'ส่งกลับแก้ไข' ? 'text-orange-600' : 'text-red-600'}`}
@@ -309,9 +314,9 @@ export default function Page() {
               </Section>
               {row.workflowManaged && (
                 <Section title="รายการสินค้า" open>
-                  <div className="overflow-x-auto rounded-lg border border-[#e3e9f0]">
-                    <table className="w-full min-w-[760px] border-collapse text-left text-sm poppins-regular text-[#344256]">
-                      <thead className="bg-[#f8f9fb] text-xs text-[#65758b]">
+                  <div className="overflow-x-auto rounded-lg border border-[#e3e9f0] print:overflow-visible">
+                    <table className="w-full min-w-[760px] border-collapse text-left text-sm poppins-regular text-[#344256] print:min-w-0 print:text-xs">
+                      <thead className="bg-[#f8f9fb] text-xs text-[#65758b] print:table-header-group">
                         <tr>
                           {[
                             '#',
@@ -321,7 +326,11 @@ export default function Page() {
                             'ส่วนลด (บาท)',
                             'รวม',
                           ].map((label) => (
-                            <th key={label} scope="col" className="px-4 py-3 poppins-semibold">
+                            <th
+                              key={label}
+                              scope="col"
+                              className="px-4 py-3 poppins-semibold print:px-2"
+                            >
                               {label}
                             </th>
                           ))}
@@ -329,7 +338,10 @@ export default function Page() {
                       </thead>
                       <tbody>
                         {(row.lines ?? []).map((line, index) => (
-                          <tr key={line.id} className="border-t border-[#edf0f4]">
+                          <tr
+                            key={line.id}
+                            className="break-inside-avoid border-t border-[#edf0f4]"
+                          >
                             <td className={cellClass}>{index + 1}</td>
                             <td className={cellClass}>
                               <p className="poppins-medium">

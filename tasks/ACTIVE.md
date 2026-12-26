@@ -1,5 +1,16 @@
 # งานที่กำลังทำ
 
+## TASK-324 — แก้ปิดท้าย: พิมพ์ใบเสนอราคา/ใบแจ้งหนี้, CSV รายงาน, คำอธิบายแดชบอร์ด — 2026-12-26
+
+- รอทดสอบหน้าจอ — IMPLEMENTED / WAITING_FOR_UAT (26 ธ.ค. 2569; ยังไม่ DONE): tsc + eslint ผ่าน; เทสต์ offline 23 ชุดผ่านทั้งโหมดปกติและ book; ตรวจ PDF A4 จากข้อมูลจำลอง 1 และ 30 รายการแล้ว; ยังไม่ได้เปิด CSV ใน Excel.
+- ขอบเขต (OWNER_APPROVED; branch devtee; commit ได้ ไม่ push; ไม่ใช้ --force; ไม่แตะ Dev/Main; ไม่ต่อฐานข้อมูล). TASK-322/323 ทดสอบหน้าจอโหมดเล่มผ่านแล้ว (เจ้าของแจ้ง).
+
+## งานค้าง — หน้า /audit-logs ว่างในโหมดปกติ (ยังไม่แก้)
+
+- อาการ: API /api/audit-logs มีข้อมูล แต่หน้าเว็บว่าง.
+- สาเหตุ: src/components/layout/admin-shell.tsx ไม่มี /audit-logs ใน allowlist ที่แสดง children จึงแสดง NavigationOnlyTabs ซึ่งไม่มีแท็บของ path นี้.
+- วิธีแก้: เพิ่ม currentPath === '/audit-logs' (ADMIN) ใน allowlist และเพิ่ม test ที่ fail เมื่อ route ไม่อยู่ในรายการ (AGENTS ข้อ 18).
+
 ## TASK-323 — ซ่อน Audit Logs โหมดเล่ม, /settings, ข้อความตอนพิมพ์ใบเสนอราคา — 2026-12-26
 
 - รอทดสอบหน้าจอ — IMPLEMENTED / WAITING_FOR_UAT (26 ธ.ค. 2569; ยังไม่ DONE): tsc + eslint ผ่าน; เทสต์ offline 23 ชุดผ่านทั้งโหมดปกติและ book. สาเหตุ /audit-logs ว่าง: path ไม่อยู่ใน allowlist ของ admin-shell (ยังไม่แก้).

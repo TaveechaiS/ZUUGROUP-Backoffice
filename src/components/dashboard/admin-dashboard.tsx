@@ -1226,7 +1226,11 @@ export default function AdminDashboard() {
           <Section
             section="system"
             title="ระบบและผู้ใช้งาน"
-            description="ผู้ใช้งาน การเข้าระบบ และกิจกรรมล่าสุด"
+            description={
+              hiddenByScope('/audit-logs')
+                ? 'ผู้ใช้งานและการเข้าระบบ'
+                : 'ผู้ใช้งาน การเข้าระบบ และกิจกรรมล่าสุด'
+            }
             query={query}
             summary={
               <div className="grid gap-6 lg:grid-cols-3">

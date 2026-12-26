@@ -42,7 +42,7 @@ export function Section({
     <details open={open} className="group rounded-lg border border-[#d9e3ee] p-4 md:p-6">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1a58a7] [&::-webkit-details-marker]:hidden">
         <h3 className="text-base poppins-semibold text-[#1a58a7]">{title}</h3>
-        <ChevronDown className="shrink-0 -rotate-90 text-[#1A58A7] transition-transform duration-200 group-open:rotate-0 motion-reduce:transition-none" />
+        <ChevronDown className="shrink-0 -rotate-90 text-[#1A58A7] transition-transform duration-200 group-open:rotate-0 motion-reduce:transition-none print:hidden" />
       </summary>
       <div className="mt-4">{children}</div>
     </details>
@@ -171,7 +171,7 @@ export function Totals({
     ['ยอดรวมทั้งสิ้น (รวม VAT)', total, true],
   ];
   return (
-    <dl className="m-0 ml-auto mt-4 grid max-w-sm grid-cols-[1fr_auto] gap-x-6 gap-y-2 text-sm">
+    <dl className="m-0 ml-auto mt-4 grid max-w-sm break-inside-avoid grid-cols-[1fr_auto] gap-x-6 gap-y-2 text-sm">
       {rows.map(([label, value, strong]) => (
         <div key={label} className="contents">
           <dt className={strong ? 'poppins-semibold text-[#26364b]' : 'text-[#65758b]'}>{label}</dt>

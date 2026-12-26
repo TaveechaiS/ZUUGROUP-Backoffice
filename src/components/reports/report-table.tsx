@@ -35,6 +35,8 @@ export type ReportColumn = {
   render: (row: Row) => ReactNode;
   align?: 'right';
   costOnly?: boolean;
+  csv?: (row: Row) => string;
+  unit?: boolean;
 };
 export type ReportFilter = {
   key: string;

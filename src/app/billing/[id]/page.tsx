@@ -28,7 +28,7 @@ import {
 } from '@/components/sales/document-ui';
 
 type Command = Record<string, unknown> & { action: string };
-const cellClass = 'px-4 py-3 align-top';
+const cellClass = 'px-4 py-3 align-top print:px-2 print:py-2';
 const confirmText: Record<string, [string, string]> = {
   pay: ['ยืนยันบันทึกรับชำระ?', 'ยอดค้างและสถานะใบแจ้งหนี้จะคำนวณใหม่ทันที'],
   'void-payment': ['ยืนยันยกเลิกรายการรับชำระ?', 'รายการนี้จะไม่นับเป็นยอดชำระ'],
@@ -202,9 +202,9 @@ export default function Page() {
           </Section>
           <Section title="ประวัติรับชำระ" open>
             {row.payments?.length ? (
-              <div className="overflow-x-auto rounded-lg border border-[#e3e9f0]">
-                <table className="w-full min-w-[820px] border-collapse text-left text-sm poppins-regular text-[#344256]">
-                  <thead className="bg-[#f8f9fb] text-xs text-[#65758b]">
+              <div className="overflow-x-auto rounded-lg border border-[#e3e9f0] print:overflow-visible">
+                <table className="w-full min-w-[820px] border-collapse text-left text-sm poppins-regular text-[#344256] print:min-w-0 print:text-xs">
+                  <thead className="bg-[#f8f9fb] text-xs text-[#65758b] print:table-header-group">
                     <tr>
                       {[
                         'วันที่รับ',
@@ -215,7 +215,11 @@ export default function Page() {
                         'สถานะ',
                         '',
                       ].map((label, index) => (
-                        <th key={index} scope="col" className="px-4 py-3 poppins-semibold">
+                        <th
+                          key={index}
+                          scope="col"
+                          className={`px-4 py-3 poppins-semibold print:px-2 ${label ? '' : 'print:hidden'}`}
+                        >
                           {label || <span className="sr-only">ดำเนินการ</span>}
                         </th>
                       ))}
@@ -223,7 +227,7 @@ export default function Page() {
                   </thead>
                   <tbody>
                     {row.payments.map((item) => (
-                      <tr key={item.id} className="border-t border-[#edf0f4]">
+                      <tr key={item.id} className="break-inside-avoid border-t border-[#edf0f4]">
                         <td className={`${cellClass} whitespace-nowrap`}>
                           {dateOnly(item.paidOn)}
                         </td>
@@ -247,7 +251,7 @@ export default function Page() {
                             <p className="mt-1 text-xs text-[#718096]">{item.voidReason}</p>
                           )}
                         </td>
-                        <td className={`${cellClass} text-right`}>
+                        <td className={`${cellClass} text-right print:hidden`}>
                           {writer && open && !item.voidedAt && (
                             <button
                               type="button"

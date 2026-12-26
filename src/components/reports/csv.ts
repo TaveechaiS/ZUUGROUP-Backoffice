@@ -1,7 +1,18 @@
 import { isValidElement, type ReactNode } from 'react';
 
 type Row = Record<string, unknown>;
-type Column = { key: string | null; label: string; render: (row: Row) => ReactNode };
+type Column = {
+  key: string | null;
+  label: string;
+  render: (row: Row) => ReactNode;
+  /** CSV value when the screen text is not spreadsheet-friendly (units, separators, dashes). */
+  csv?: (row: Row) => string;
+  /** The row's unit goes in its own "หน่วย" column after the first column that has one. */
+  unit?: boolean;
+};
+
+export const csvCount = (value: unknown) => String(Number(value ?? 0));
+export const csvMoney = (value: unknown) => Number(value ?? 0).toFixed(2);
 
 function textOf(node: ReactNode): string {
   if (node === null || node === undefined || typeof node === 'boolean') return '';
@@ -19,9 +30,19 @@ const cell = (raw: string) => {
 };
 
 export function toCsv(columns: Column[], rows: Row[]) {
+  const unitAt = columns.findIndex((column) => column.unit);
+  const fields = columns.flatMap((column, index) => {
+    const own = {
+      label: column.label,
+      value: column.csv ?? ((row: Row) => textOf(column.render(row))),
+    };
+    return index === unitAt
+      ? [own, { label: 'หน่วย', value: (row: Row) => String(row.unit ?? '') }]
+      : [own];
+  });
   return [
-    columns.map((column) => cell(column.label)).join(','),
-    ...rows.map((row) => columns.map((column) => cell(textOf(column.render(row)))).join(',')),
+    fields.map((field) => cell(field.label)).join(','),
+    ...rows.map((row) => fields.map((field) => cell(field.value(row))).join(',')),
   ].join('\r\n');
 }
 
