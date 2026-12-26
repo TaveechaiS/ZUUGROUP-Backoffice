@@ -173,14 +173,14 @@ export async function dashboardData(actor: Actor): Promise<Dashboard> {
             },
             {
               key: 'ordersWaiting',
-              label: 'คำสั่งซื้อรอ Manager อนุมัติ',
+              label: 'ออเดอร์รอ Manager อนุมัติ',
               count: my.ordersWaiting,
               href: '/orders',
               tone: 'info',
             },
             {
               key: 'ordersReturned',
-              label: 'คำสั่งซื้อถูกส่งกลับแก้ไข',
+              label: 'ออเดอร์ถูกส่งกลับแก้ไข',
               count: my.ordersReturned,
               href: '/orders',
               tone: 'danger',
@@ -227,7 +227,7 @@ export async function dashboardData(actor: Actor): Promise<Dashboard> {
           if (!(company && isBookScope()))
             tasks.unshift({
               key: 'ordersPending',
-              label: 'คำสั่งซื้อรออนุมัติ',
+              label: 'ออเดอร์รออนุมัติ',
               count: orders.count,
               href: '/orders?status=' + encodeURIComponent('รอตรวจ'),
               tone: orders.late ? 'danger' : 'warning',
@@ -283,7 +283,7 @@ export async function dashboardData(actor: Actor): Promise<Dashboard> {
             tasks.length,
             {
               key: 'uninvoiced',
-              label: 'คำสั่งซื้อเสร็จสิ้นที่ยังไม่วางบิล',
+              label: 'ออเดอร์เสร็จสิ้นที่ยังไม่วางบิล',
               count: work.uninvoiced,
               href: '/billing/create',
               tone: 'warning',

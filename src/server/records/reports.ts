@@ -8,9 +8,9 @@ import type { RecordRow } from '@/types/api/records';
 export const REPORTS = {
   sales: {
     source: 'orders',
-    title: 'รายงานคำสั่งซื้อ',
+    title: 'รายงานออเดอร์',
     page: '/orders',
-    note: 'รายการและยอดหัวคำสั่งซื้อ ยังไม่ใช่ยอดขายรับรู้',
+    note: 'รายการและยอดหัวออเดอร์ ยังไม่ใช่ยอดขายรับรู้',
   },
   finance: {
     source: 'billing',

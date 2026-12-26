@@ -33,7 +33,7 @@ const confirmText: Record<string, [string, string]> = {
   ],
   approve: ['ยืนยันอนุมัติ?', 'เอกสารจะส่งต่อให้ Admin จัดของ'],
   return: ['ยืนยันส่งกลับแก้ไข?', 'ผู้สร้างจะเห็นเหตุผลและแก้ไขแล้วส่งใหม่ ยอดจองยังกันไว้'],
-  cancel: ['ยืนยันยกเลิกคำสั่งซื้อ?', 'ระบบจะคืนยอดจองทั้งหมด ยกเลิกแล้วแก้ไม่ได้'],
+  cancel: ['ยืนยันยกเลิกออเดอร์?', 'ระบบจะคืนยอดจองทั้งหมด ยกเลิกแล้วแก้ไม่ได้'],
   complete: ['ยืนยันจัดของและตัดคลัง?', 'เอกสารจะเป็นเสร็จสิ้นและตัดสินค้าตามล็อตที่จองไว้'],
 };
 const doneText: Record<string, string> = {
@@ -127,8 +127,8 @@ export default function Page() {
   if (missing && !loading)
     return (
       <NotFoundComponent
-        title="ไม่พบคำสั่งซื้อ"
-        backLabel="กลับรายการคำสั่งซื้อ"
+        title="ไม่พบออเดอร์"
+        backLabel="กลับรายการออเดอร์"
         onBack={() => history.back()}
       />
     );
@@ -147,16 +147,16 @@ export default function Page() {
 
   return (
     <section
-      aria-label="รายละเอียดคำสั่งซื้อ"
+      aria-label="รายละเอียดออเดอร์"
       className="relative min-h-80 min-w-0 w-full space-y-6 px-4 py-6 md:px-6 md:py-8"
     >
       <Link href="/orders" className="text-sm text-[#1a58a7] hover:underline print:hidden">
-        ← กลับรายการคำสั่งซื้อ
+        ← กลับรายการออเดอร์
       </Link>
       <LoadingComponent
         isVisible={loading || !options}
         variant="content"
-        label="กำลังโหลดคำสั่งซื้อ..."
+        label="กำลังโหลดออเดอร์..."
       />
       {loadError && !missing && (
         <div role="alert" className="flex gap-3 text-sm poppins-regular text-red-600">
@@ -172,7 +172,7 @@ export default function Page() {
             <div className="min-w-0">
               <p className="text-sm poppins-medium text-[#1a58a7]">{row.code}</p>
               <h2 className="mt-1 text-lg poppins-semibold break-words text-[#344256]">
-                {edit ? `แก้ไขคำสั่งซื้อ ${row.code}` : row.customerName}
+                {edit ? `แก้ไขออเดอร์ ${row.code}` : row.customerName}
               </h2>
               <p className="mt-2 text-sm poppins-regular text-[#718096]">
                 {row.territoryName || 'ยังไม่กำหนดเขต'} · สร้างโดย {row.createdByName || '—'} ·{' '}
@@ -231,7 +231,7 @@ export default function Page() {
             />
           ) : (
             <>
-              <Section title="ข้อมูลคำสั่งซื้อ" open>
+              <Section title="ข้อมูลออเดอร์" open>
                 <dl className="m-0 grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
                   <Item label="ลูกค้า" value={row.customerName} />
                   <Item label="เขตขาย" value={row.territoryName} />

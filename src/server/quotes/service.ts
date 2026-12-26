@@ -35,7 +35,11 @@ import {
   type Tx,
 } from '@/server/operations/service';
 import { QUOTE_DISPLAY_STATUSES, QUOTE_VALID_DAYS } from '@/config/quotes';
-import { assertEditableInBookScope, evaluatePromotion, promotionIdOf } from '@/server/promotions/apply';
+import {
+  assertEditableInBookScope,
+  evaluatePromotion,
+  promotionIdOf,
+} from '@/server/promotions/apply';
 import { linePrice, saleProduct } from '@/server/operations/pricing';
 import type { QuoteLine, QuoteRow } from '@/types/api/quotes';
 import { documentActionRoles, isSeller, QUOTE_ACTION_ROLES } from '@/config/roles';
@@ -178,7 +182,7 @@ export async function quoteWrite(actor: Actor, raw: unknown, quoteId?: string) {
       String(b.expectedUpdatedAt) !== before.updatedAt.toISOString()
     )
       throw new RecordError(409, 'เอกสารถูกเปลี่ยนแล้ว กรุณาโหลดใหม่');
-    if (before.orderId) throw new RecordError(409, 'ใบเสนอราคานี้สร้างคำสั่งซื้อแล้ว');
+    if (before.orderId) throw new RecordError(409, 'ใบเสนอราคานี้สร้างออเดอร์แล้ว');
     if (!open.includes(before.status))
       throw new RecordError(409, 'ใบเสนอราคาไม่อนุมัติหรือยกเลิกแล้ว');
     const isCreator = before.createdById === actor.id;
@@ -253,7 +257,7 @@ export async function quoteWrite(actor: Actor, raw: unknown, quoteId?: string) {
     if (action === 'convert') {
       if (before.status !== Q.approved)
         throw new RecordError(409, 'ต้องเป็นใบเสนอราคาที่อนุมัติแล้ว');
-      if (expired) throw new RecordError(409, 'ใบเสนอราคาหมดอายุแล้ว สร้างคำสั่งซื้อไม่ได้');
+      if (expired) throw new RecordError(409, 'ใบเสนอราคาหมดอายุแล้ว สร้างออเดอร์ไม่ได้');
       assertEditableInBookScope(before.promotionId);
       const lines = await query<{
         productId: string;

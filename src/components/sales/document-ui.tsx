@@ -67,7 +67,7 @@ export function Item({
   value,
   wide = false,
 }: {
-  label: string;
+  label: ReactNode;
   value: ReactNode;
   wide?: boolean;
 }) {

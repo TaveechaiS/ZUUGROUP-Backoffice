@@ -49,7 +49,7 @@ export async function billingWrite(actor: Actor, raw: unknown, invoiceId?: strin
   allow(actor, BILLING_WRITERS);
   return command(actor, b, `billing.${action}`, async (tx) => {
     if (action === 'create') {
-      const orderId = id(b.salesOrderId, 'คำสั่งซื้อ');
+      const orderId = id(b.salesOrderId, 'ออเดอร์');
       const issueDate =
         b.issueDate === undefined || b.issueDate === '' ? bangkokDay() : day(b.issueDate);
       if (issueDate > bangkokDay()) throw new RecordError(400, 'วันที่ออกต้องไม่เกินวันนี้');
@@ -59,12 +59,12 @@ export async function billingWrite(actor: Actor, raw: unknown, invoiceId?: strin
           Prisma.sql`SELECT o.customer_id AS "customerId",COALESCE(o.amount,0)::text AS amount,o.code,COALESCE(c.credit_days,t.days,0)::int AS days FROM sales_orders o JOIN customers c ON c.id=o.customer_id LEFT JOIN customer_options t ON t.id=c.credit_term_id WHERE o.id=${orderId}::uuid AND o.deleted_at IS NULL AND o.workflow_managed AND o.status='เสร็จสิ้น' FOR UPDATE OF o`,
         )
       )[0];
-      if (!order) throw new RecordError(400, 'วางบิลได้เฉพาะคำสั่งซื้อที่เสร็จสิ้นแล้ว');
+      if (!order) throw new RecordError(400, 'วางบิลได้เฉพาะออเดอร์ที่เสร็จสิ้นแล้ว');
       const existing = await query<{ code: string }>(
         tx,
         Prisma.sql`SELECT code FROM invoices WHERE sales_order_id=${orderId}::uuid AND status<>'ยกเลิก' AND deleted_at IS NULL`,
       );
-      if (existing[0]) throw new RecordError(409, `คำสั่งซื้อนี้วางบิลแล้ว (${existing[0].code})`);
+      if (existing[0]) throw new RecordError(409, `ออเดอร์นี้วางบิลแล้ว (${existing[0].code})`);
       const newId = randomUUID(),
         code = await nextDocumentCode(tx, 'INV'),
         dueDate = addDays(issueDate, order.days);

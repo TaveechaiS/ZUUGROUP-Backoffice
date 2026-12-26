@@ -41,7 +41,7 @@ export type DocumentDraft = {
   idempotencyKey: string;
 };
 const labels: Record<Kind, { name: string; numberHint: string }> = {
-  order: { name: 'คำสั่งซื้อ', numberHint: 'SO' },
+  order: { name: 'ออเดอร์', numberHint: 'SO' },
   quote: { name: 'ใบเสนอราคา', numberHint: 'QT' },
 };
 const blankLine = (): LineInput => ({ productId: '', quantity: '1', discount: '0' });
@@ -416,8 +416,8 @@ export default function DocumentForm({
             )}
             {promotion && (
               <p className="mt-3 text-sm text-[#53647c]">
-                เงื่อนไข {conditionText(promotion)} จากสินค้าที่ร่วม {promotion.productCount} รายการ →{' '}
-                {rewardText(promotion)}. ระบบตรวจเงื่อนไขอีกครั้งเมื่อบันทึก
+                เงื่อนไข {conditionText(promotion)} จากสินค้าที่ร่วม {promotion.productCount} รายการ
+                → {rewardText(promotion)}. ระบบตรวจเงื่อนไขอีกครั้งเมื่อบันทึก
               </p>
             )}
             {promotionId && (

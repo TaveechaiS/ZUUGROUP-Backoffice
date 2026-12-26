@@ -290,7 +290,10 @@ async function beginCustomerRequest(roleId) {
 async function oneWarehouse() {
   const MAIN_FILTER = 'IN (SELECT id FROM warehouses WHERE code=';
   const ids = Object.fromEntries(
-    ['main', 'marketing', 'lot', 'product', 'command', 'other'].map((k) => [k, crypto.randomUUID()]),
+    ['main', 'marketing', 'lot', 'product', 'command', 'other'].map((k) => [
+      k,
+      crypto.randomUUID(),
+    ]),
   );
   const admin = { id: crypto.randomUUID(), name: 'T-ADMIN', roleId: 'ADMIN' };
   const sql = [];
@@ -319,7 +322,11 @@ async function oneWarehouse() {
             : { id: ids.marketing, code: 'MARKETING' },
         ];
       if (text.startsWith('SELECT id,code,name FROM warehouses'))
-        return ['DISPOSAL', 'MAIN', 'MARKETING'].map((code) => ({ id: code, code, name: 'N-' + code }));
+        return ['DISPOSAL', 'MAIN', 'MARKETING'].map((code) => ({
+          id: code,
+          code,
+          name: 'N-' + code,
+        }));
       if (text.includes('FROM operation_commands')) return [];
       if (text.startsWith('SELECT id FROM products WHERE id=')) return [{ id: ids.product }];
       if (text.includes('FROM inventory_policy'))
@@ -444,10 +451,16 @@ async function oneWarehouse() {
   }
   writes.length = 0;
   await ops.inventoryWrite(admin, body('adjust', ids.main, { quantity: 1 }));
-  assert.ok(writes.some((w) => w.includes('UPDATE stock_balances')), 'MAIN still adjusts');
+  assert.ok(
+    writes.some((w) => w.includes('UPDATE stock_balances')),
+    'MAIN still adjusts',
+  );
   writes.length = 0;
   await ops.inventoryWrite(admin, receive(ids.main));
-  assert.ok(writes.some((w) => w.includes('INSERT INTO stock_balances')), 'MAIN still receives');
+  assert.ok(
+    writes.some((w) => w.includes('INSERT INTO stock_balances')),
+    'MAIN still receives',
+  );
 
   // Book: reads refuse other warehouses and count MAIN only.
   for (const query of ['view=products&warehouseCode=MARKETING', 'view=lots&warehouseCode=DISPOSAL'])
@@ -479,9 +492,9 @@ async function oneWarehouse() {
     ['expiry', 'w.code=?'],
   ])
     assert.ok(
-      (
-        await queriesFor(() => reports.inventoryReport(admin, view, new URLSearchParams()))
-      ).some((t) => t.includes(condition)),
+      (await queriesFor(() => reports.inventoryReport(admin, view, new URLSearchParams()))).some(
+        (t) => t.includes(condition),
+      ),
       'MAIN only report ' + view,
     );
   let [row] = (await read('view=lots')).data;
@@ -510,9 +523,9 @@ async function oneWarehouse() {
     );
   for (const view of REPORT_VIEWS)
     assert.ok(
-      !(
-        await queriesFor(() => reports.inventoryReport(admin, view, new URLSearchParams()))
-      ).some((t) => t.includes(MAIN_FILTER)),
+      !(await queriesFor(() => reports.inventoryReport(admin, view, new URLSearchParams()))).some(
+        (t) => t.includes(MAIN_FILTER),
+      ),
       'full report ' + view,
     );
   balanceRows = [balance('MAIN', 4, 1), balance('MARKETING', 6, 0)];
@@ -521,9 +534,15 @@ async function oneWarehouse() {
   assert.equal((await read('view=options')).data.warehouses.length, 3);
   writes.length = 0;
   await ops.inventoryWrite(admin, body('adjust', ids.marketing, { quantity: 1 }));
-  assert.ok(writes.some((w) => w.includes('UPDATE stock_balances')), 'full adjusts marketing');
+  assert.ok(
+    writes.some((w) => w.includes('UPDATE stock_balances')),
+    'full adjusts marketing',
+  );
   await rejected(
-    ops.inventoryWrite(admin, body('transfer', ids.main, { targetWarehouseId: ids.main, quantity: 1 })),
+    ops.inventoryWrite(
+      admin,
+      body('transfer', ids.main, { targetWarehouseId: ids.main, quantity: 1 }),
+    ),
     'คลังปลายทางต้องต่างจากต้นทาง',
     'full transfer keeps its own rules',
   );
@@ -572,10 +591,7 @@ async function oneWarehouse() {
     status: 'ACTIVE',
   };
   setScope('book');
-  assert.deepEqual(
-    json((await products.productMasters()).warehouses.map((w) => w.code)),
-    ['MAIN'],
-  );
+  assert.deepEqual(json((await products.productMasters()).warehouses.map((w) => w.code)), ['MAIN']);
   await rejected(products.createProduct(product, admin.id), WAREHOUSE, 'createProduct');
   where.length = 0;
   const listed = await (await listRoute.GET(new Request('http://localhost/api/warehouses'))).json();
@@ -680,7 +696,8 @@ function oneWarehouseScreens(ids) {
     unit: 'box',
   };
   const render = (file, props, options) => renderPage(file, props, { ...options, id: ids.lot });
-  const headers = (html) => [...html.matchAll(/<th[^>]*>(.*?)<\/th>/g)].map((m) => m[1].replace(/<[^>]+>/g, ''));
+  const headers = (html) =>
+    [...html.matchAll(/<th[^>]*>(.*?)<\/th>/g)].map((m) => m[1].replace(/<[^>]+>/g, ''));
   const WAREHOUSE_HEADERS = ['คลัง', 'คลังหลัก', 'คลังการตลาด', 'คลังรอทำลาย', 'คงเหลือแยกคลัง'];
 
   for (const scope of ['book', undefined]) {
@@ -698,17 +715,21 @@ function oneWarehouseScreens(ids) {
       );
     }
     // Receive form: no warehouse field.
-    const form = render('src/app/products/stock/create/page.tsx', {}, {
-      get: () => ({
-        data: {
-          products: [],
-          warehouses: [{ id: ids.main, code: 'MAIN', name: 'คลังสินค้า' }],
-          openLines: [],
-          actor: {},
-          nextReceiptCode: 'GR-2569-00001',
-        },
-      }),
-    });
+    const form = render(
+      'src/app/products/stock/create/page.tsx',
+      {},
+      {
+        get: () => ({
+          data: {
+            products: [],
+            warehouses: [{ id: ids.main, code: 'MAIN', name: 'คลังสินค้า' }],
+            openLines: [],
+            actor: {},
+            nextReceiptCode: 'GR-2569-00001',
+          },
+        }),
+      },
+    );
     assert.ok(form.includes('จำนวนรับเข้า'), scope + ' receive form rendered');
     assert.equal(form.includes('คลังปลายทาง'), !book, scope + ' receive warehouse field');
     // Receive form: no purchase order field, and a purchase order in the URL is not applied,
@@ -747,9 +768,13 @@ function oneWarehouseScreens(ids) {
     for (const filled of ['value="7"', 'value="35.00"'])
       assert.equal(fromOrder.includes(filled), !book, `${scope} order prefill ${filled}`);
     // Receipt detail: no split per warehouse.
-    const receipt = render('src/app/products/stock/receipts/[id]/page.tsx', {}, {
-      get: () => ({ data: [lot([MAIN_BALANCE])], capabilities: { canCorrectReceipt: true } }),
-    });
+    const receipt = render(
+      'src/app/products/stock/receipts/[id]/page.tsx',
+      {},
+      {
+        get: () => ({ data: [lot([MAIN_BALANCE])], capabilities: { canCorrectReceipt: true } }),
+      },
+    );
     assert.ok(receipt.includes('ข้อมูลสินค้าที่เติม'), scope + ' receipt rendered');
     assert.equal(receipt.includes('คงเหลือแยกคลัง'), !book, scope + ' receipt split');
     assert.ok(!receipt.includes('ใบสั่งซื้อ'), scope + ' receipt has no purchase order field');
@@ -855,7 +880,7 @@ function bookAdjustmentScreens(book) {
     url.startsWith('/api/inventory?view=options') ? options(roleId) : row && { data: row };
   for (const [kind, name] of [
     ['quotes', 'ใบเสนอราคา'],
-    ['orders', 'คำสั่งซื้อ'],
+    ['orders', 'ออเดอร์'],
   ]) {
     for (const role of ['ADMIN', 'SALES', 'CEO']) {
       const html = renderPage(`src/app/${kind}/create/page.tsx`, {}, { get: answer(role) });
@@ -893,7 +918,7 @@ function bookAdjustmentScreens(book) {
     const html = renderPage('src/app/quotes/[id]/page.tsx', {}, { id, get: answer(role, quote) });
     assert.ok(html.includes('QT-T'), 'quote detail rendered');
     assert.equal(
-      />\s*สร้างคำสั่งซื้อ\s*<\/button>/.test(html),
+      />\s*สร้างออเดอร์\s*<\/button>/.test(html),
       !(book && role === 'ADMIN'),
       `${book} ${role} convert button`,
     );
@@ -905,7 +930,11 @@ function bookAdjustmentScreens(book) {
     costAmount: '6.00',
     grossProfit: '4.00',
   };
-  const detail = renderPage('src/app/orders/[id]/page.tsx', {}, { id, get: answer('ADMIN', order) });
+  const detail = renderPage(
+    'src/app/orders/[id]/page.tsx',
+    {},
+    { id, get: answer('ADMIN', order) },
+  );
   assert.ok(detail.includes('จัดของและตัดคลัง'), 'ADMIN still completes the order');
   for (const text of ['ต้นทุนที่จ่าย', 'ผลต่างยอดขายกับต้นทุน'])
     assert.equal(detail.includes(text), !book, `${book} order ${text}`);
@@ -957,7 +986,11 @@ async function salesReportCost(book) {
       assert.equal(result.seesCost, shows, label);
       for (const data of [result.summary, result.data[0]])
         assert.deepEqual(['cost' in data, 'profit' in data], [shows, shows], label);
-      assert.equal(statements.some((s) => /AS (cost|profit)\b/.test(s.split(' FROM (')[0])), shows, label);
+      assert.equal(
+        statements.some((s) => /AS (cost|profit)\b/.test(s.split(' FROM (')[0])),
+        shows,
+        label,
+      );
       // The CSV exports the same columns as the table.
       if (roleId !== 'ADMIN') continue;
       const html = renderPage(
@@ -1269,7 +1302,10 @@ try {
   {
     const { html, requests } = renderForm(withPromotion);
     assert.ok(html.includes('โปรโมชันที่ใช้'), 'full form has the promotion section');
-    assert.ok(requests.some((r) => r.startsWith('GET /api/promotions')), 'full form loads promotions');
+    assert.ok(
+      requests.some((r) => r.startsWith('GET /api/promotions')),
+      'full form loads promotions',
+    );
     assert.ok(renderTotals(0, true).includes('ส่วนลดท้ายบิล (โปรโมชัน)'), 'full totals unchanged');
     const { promotionIdOf, assertEditableInBookScope } = promotionGuards();
     const some = crypto.randomUUID();
@@ -1304,8 +1340,7 @@ try {
     assert.throws(
       () => assertEditableInBookScope(crypto.randomUUID()),
       (error) =>
-        error.status === 409 &&
-        error.message === 'เอกสารนี้ใช้โปรโมชัน แก้ไขได้ในโหมดปกติเท่านั้น',
+        error.status === 409 && error.message === 'เอกสารนี้ใช้โปรโมชัน แก้ไขได้ในโหมดปกติเท่านั้น',
     );
     assert.doesNotThrow(() => assertEditableInBookScope(null));
   }

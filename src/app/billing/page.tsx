@@ -122,7 +122,7 @@ export default function Page() {
               type="search"
               className={`${filterClass} pl-10`}
               value={search}
-              placeholder="เลขที่ใบแจ้งหนี้ เลขที่คำสั่งซื้อ หรือลูกค้า"
+              placeholder="เลขที่ใบแจ้งหนี้ เลขที่ออเดอร์ หรือลูกค้า"
               onChange={(e) => {
                 setSearch(e.target.value);
                 setPage(1);

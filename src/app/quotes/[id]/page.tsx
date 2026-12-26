@@ -1,5 +1,6 @@
 'use client';
 import PrintButton from '@/components/ui/print-button';
+import OrderTerm from '@/components/ui/order-term';
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -36,13 +37,13 @@ import {
 type Command = Record<string, unknown> & { action: string };
 const confirmText: Record<string, [string, string]> = {
   edit: ['ยืนยันบันทึกการแก้ไข?', 'สินค้าเดิมคงราคาเดิม สินค้าใหม่ใช้ราคาปัจจุบัน'],
-  approve: ['ยืนยันอนุมัติ?', 'ใบเสนอราคาพร้อมส่งลูกค้าและสร้างคำสั่งซื้อได้'],
+  approve: ['ยืนยันอนุมัติ?', 'ใบเสนอราคาพร้อมส่งลูกค้าและสร้างออเดอร์ได้'],
   reject: ['ยืนยันไม่อนุมัติ?', 'ไม่อนุมัติแล้วดำเนินการต่อไม่ได้'],
   return: ['ยืนยันส่งกลับแก้ไข?', 'ผู้สร้างจะเห็นเหตุผลและแก้ไขแล้วส่งใหม่'],
   cancel: ['ยืนยันยกเลิกใบเสนอราคา?', 'ยกเลิกแล้วดำเนินการต่อไม่ได้'],
   convert: [
-    'ยืนยันสร้างคำสั่งซื้อ?',
-    'ระบบจะสร้างคำสั่งซื้อจากรายการ ราคา และส่วนลดในใบนี้ เข้าสถานะอนุมัติทันทีและจองสต็อก ทำได้ครั้งเดียว',
+    'ยืนยันสร้างออเดอร์?',
+    'ระบบจะสร้างออเดอร์จากรายการ ราคา และส่วนลดในใบนี้ เข้าสถานะอนุมัติทันทีและจองสต็อก ทำได้ครั้งเดียว',
   ],
 };
 const doneText: Record<string, string> = {
@@ -118,7 +119,7 @@ export default function Page() {
       );
       if (command.action === 'convert' && response.data.orderId) {
         setOrderId(response.data.orderId);
-        setNotice(`สร้างคำสั่งซื้อ ${response.data.orderCode} และจองสต็อกแล้ว`);
+        setNotice(`สร้างออเดอร์ ${response.data.orderCode} และจองสต็อกแล้ว`);
       } else setNotice(doneText[command.action] ?? 'บันทึกแล้ว');
       setEdit(false);
       setReason('');
@@ -215,7 +216,9 @@ export default function Page() {
           </div>
           {row.orderId && (
             <div className="rounded-lg border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm text-[#344256]">
-              สร้างคำสั่งซื้อแล้ว:{' '}
+              สร้าง
+              <OrderTerm />
+              แล้ว:{' '}
               <Link
                 href={`/orders/${row.orderId}`}
                 className="poppins-semibold text-[#1a58a7] hover:underline"
@@ -227,7 +230,8 @@ export default function Page() {
           {expired && (
             <p className="rounded-lg border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-600">
               เลยวันที่ใช้ได้ถึง ({dateOnly(row.validUntil)}) —
-              แก้วันที่ใช้ได้ถึงก่อนอนุมัติหรือสร้างคำสั่งซื้อ
+              แก้วันที่ใช้ได้ถึงก่อนอนุมัติหรือสร้าง
+              <OrderTerm />
             </p>
           )}
           {row.returnReason && (
@@ -363,7 +367,8 @@ export default function Page() {
                   </div>
                   <Totals lines={row.lines ?? []} billDiscount={row.billDiscount} />
                   <p className="mt-2 text-right text-xs text-[#718096]">
-                    ใบเสนอราคาไม่จองสต็อก — จองเมื่อสร้างคำสั่งซื้อ
+                    ใบเสนอราคาไม่จองสต็อก — จองเมื่อสร้าง
+                    <OrderTerm />
                   </p>
                 </Section>
               )}
@@ -448,7 +453,7 @@ export default function Page() {
                         onClick={() => ask('convert')}
                         className={primaryButton}
                       >
-                        สร้างคำสั่งซื้อ
+                        สร้างออเดอร์
                       </button>
                     )}
                   </div>

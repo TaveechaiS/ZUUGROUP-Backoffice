@@ -142,7 +142,7 @@ export function AdminShell({
                                     : quoteSection
                                       ? 'ใบเสนอราคา'
                                       : orderSection
-                                        ? 'คำสั่งซื้อ'
+                                        ? 'ออเดอร์'
                                         : billingSection
                                           ? 'วางบิล & ลูกหนี้'
                                           : purchasingSection

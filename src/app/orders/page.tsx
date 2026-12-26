@@ -114,11 +114,11 @@ export default function Page({
 
   return (
     <section
-      aria-label="คำสั่งซื้อ"
+      aria-label="ออเดอร์"
       className="flex min-w-0 flex-1 flex-col gap-5 p-4 pb-10 text-[#26364b] md:p-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#d9e3ee]">
-        <div role="tablist" aria-label="สถานะคำสั่งซื้อ" className="flex flex-wrap gap-5">
+        <div role="tablist" aria-label="สถานะออเดอร์" className="flex flex-wrap gap-5">
           {[ALL, ...ORDER_STATUSES].map((value) => (
             <button
               key={value || 'all'}
@@ -138,7 +138,7 @@ export default function Page({
       </div>
       <div className={filterGridClass(result?.filters ? 3 : 1)}>
         <label className="min-w-0 text-xs text-[#53647c]">
-          ค้นหาคำสั่งซื้อ
+          ค้นหาออเดอร์
           <div className="relative mt-1.5">
             <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8994a5]" />
             <input
@@ -148,7 +148,7 @@ export default function Page({
                 setSearch(event.target.value);
                 setOffset(0);
               }}
-              placeholder="เลขที่คำสั่งซื้อ หรือชื่อลูกค้า"
+              placeholder="เลขที่ออเดอร์ หรือชื่อลูกค้า"
               className={`${filterClass} pl-10`}
             />
           </div>
@@ -239,7 +239,7 @@ export default function Page({
                   key={order.id}
                   role="link"
                   tabIndex={0}
-                  aria-label={`เปิดคำสั่งซื้อ ${order.code}`}
+                  aria-label={`เปิดออเดอร์ ${order.code}`}
                   onClick={() => open(order.id)}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter') open(order.id);
@@ -271,11 +271,11 @@ export default function Page({
         <LoadingComponent
           isVisible={loading && !error}
           variant="content"
-          label="กำลังโหลดคำสั่งซื้อ..."
+          label="กำลังโหลดออเดอร์..."
         />
         {!loading && !error && !rows.length && (
           <NotFoundComponent
-            title="ไม่พบคำสั่งซื้อ"
+            title="ไม่พบออเดอร์"
             onRefresh={() => setRefresh((value) => value + 1)}
             onBack={resetFilters}
             backLabel="แสดงทั้งหมด"

@@ -119,7 +119,7 @@ export default function RoleDashboard() {
 
       <div className={`grid gap-4 sm:grid-cols-2 ${finance ? 'xl:grid-cols-5' : 'xl:grid-cols-4'}`}>
         <StatCard
-          label={data.mine ? 'ยอดขายของฉันเดือนนี้' : 'ยอดคำสั่งซื้อเสร็จสิ้นเดือนนี้'}
+          label={data.mine ? 'ยอดขายของฉันเดือนนี้' : 'ยอดออเดอร์ที่เสร็จสิ้นเดือนนี้'}
           value={money(sales.total)}
           unit="บาท"
           hint="เทียบช่วงเดียวกันเดือนก่อน"
@@ -129,7 +129,7 @@ export default function RoleDashboard() {
           href="/reports/sales"
         />
         <StatCard
-          label={data.mine ? 'คำสั่งซื้อของฉันที่เสร็จสิ้นเดือนนี้' : 'คำสั่งซื้อเสร็จสิ้นเดือนนี้'}
+          label={data.mine ? 'ออเดอร์ของฉันที่เสร็จสิ้นเดือนนี้' : 'ออเดอร์เสร็จสิ้นเดือนนี้'}
           value={sales.orders.toLocaleString('th-TH')}
           unit="รายการ"
           hint={`เดือนก่อนช่วงเดียวกัน ${sales.prevOrders.toLocaleString('th-TH')} รายการ`}
@@ -193,7 +193,7 @@ export default function RoleDashboard() {
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card
-          title={data.mine ? 'ยอดขายของฉัน 12 เดือน' : 'ยอดคำสั่งซื้อเสร็จสิ้น 12 เดือน'}
+          title={data.mine ? 'ยอดขายของฉัน 12 เดือน' : 'ยอดออเดอร์ที่เสร็จสิ้น 12 เดือน'}
           action={<CardLink href="/reports/sales">ดูรายงาน</CardLink>}
           className="lg:col-span-2"
         >
@@ -228,7 +228,7 @@ export default function RoleDashboard() {
               id: row.id,
               name: row.name,
               total: row.total,
-              detail: `${row.orders.toLocaleString('th-TH')} คำสั่งซื้อ`,
+              detail: `${row.orders.toLocaleString('th-TH')} ออเดอร์`,
             }))}
             empty="ยังไม่มีลูกค้าซื้อเดือนนี้"
             onRefresh={reload}
@@ -247,7 +247,7 @@ export default function RoleDashboard() {
                 id: row.id,
                 name: row.name,
                 total: row.total,
-                detail: `${row.orders.toLocaleString('th-TH')} คำสั่งซื้อ`,
+                detail: `${row.orders.toLocaleString('th-TH')} ออเดอร์`,
               }))}
               empty="ยังไม่มียอดขายเดือนนี้"
               onRefresh={reload}
@@ -259,7 +259,7 @@ export default function RoleDashboard() {
                 id: row.id,
                 name: row.name,
                 total: row.total,
-                detail: `${row.orders.toLocaleString('th-TH')} คำสั่งซื้อ`,
+                detail: `${row.orders.toLocaleString('th-TH')} ออเดอร์`,
               }))}
               empty="ยังไม่มียอดขายเดือนนี้"
               onRefresh={reload}
@@ -326,8 +326,8 @@ export default function RoleDashboard() {
                         {product.name}
                       </p>
                       <p className="m-0 mt-0.5 text-xs text-[#718096]">
-                        {product.code} · {mainWarehouseName()} {product.main.toLocaleString('th-TH')}{' '}
-                        {product.unit}
+                        {product.code} · {mainWarehouseName()}{' '}
+                        {product.main.toLocaleString('th-TH')} {product.unit}
                       </p>
                     </div>
                     <StatusBadge value={product.main === 0 ? 'สินค้าหมด' : 'สินค้าใกล้หมด'} />

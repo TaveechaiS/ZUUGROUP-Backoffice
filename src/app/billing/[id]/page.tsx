@@ -1,6 +1,7 @@
 'use client';
 import NumberInput from '@/components/ui/number-input';
 import PrintButton from '@/components/ui/print-button';
+import OrderTerm from '@/components/ui/order-term';
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -31,7 +32,7 @@ const cellClass = 'px-4 py-3 align-top';
 const confirmText: Record<string, [string, string]> = {
   pay: ['ยืนยันบันทึกรับชำระ?', 'ยอดค้างและสถานะใบแจ้งหนี้จะคำนวณใหม่ทันที'],
   'void-payment': ['ยืนยันยกเลิกรายการรับชำระ?', 'รายการนี้จะไม่นับเป็นยอดชำระ'],
-  cancel: ['ยืนยันยกเลิกใบแจ้งหนี้?', 'ยกเลิกแล้วคำสั่งซื้อนี้วางบิลใหม่ได้'],
+  cancel: ['ยืนยันยกเลิกใบแจ้งหนี้?', 'ยกเลิกแล้ววางบิลออเดอร์นี้ใหม่ได้'],
 };
 
 export default function Page() {
@@ -174,7 +175,7 @@ export default function Page() {
           <Section title="ข้อมูลใบแจ้งหนี้" open>
             <dl className="m-0 grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
               <Item
-                label="คำสั่งซื้อ"
+                label={<OrderTerm />}
                 value={
                   <Link
                     href={'/orders/' + row.salesOrderId}

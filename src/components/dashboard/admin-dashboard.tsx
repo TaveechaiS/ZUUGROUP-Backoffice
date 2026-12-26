@@ -476,7 +476,7 @@ export default function AdminDashboard() {
         >
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
-              label="ยอดคำสั่งซื้อเสร็จสิ้น"
+              label="ยอดออเดอร์ที่เสร็จสิ้น"
               value={money(data.sales.total)}
               unit="บาท"
               hint={`${num(data.sales.orders)} รายการ · เทียบช่วงก่อนหน้า`}
@@ -517,7 +517,7 @@ export default function AdminDashboard() {
           <Section
             section="sales"
             title="ยอดขาย"
-            description="คำสั่งซื้อเสร็จสิ้นตามวันขาย ใบเสนอราคาและคำสั่งซื้อตามวันที่สร้าง"
+            description="ออเดอร์เสร็จสิ้นตามวันขาย ใบเสนอราคาและออเดอร์ตามวันที่สร้าง"
             query={query}
             defaultOpen
             summary={
@@ -530,14 +530,14 @@ export default function AdminDashboard() {
                       hint={`${dateOnly(data.range.prevFrom)} – ${dateOnly(data.range.prevTo)}`}
                     />
                     <Mini
-                      label="คำสั่งซื้อเสร็จสิ้น"
+                      label="ออเดอร์เสร็จสิ้น"
                       value={num(data.sales.orders)}
                       hint={`ช่วงก่อน ${num(data.sales.prevOrders)}`}
                       href="/orders"
                     />
                     <Mini label="ใบเสนอราคา" value={num(data.sales.quotes)} href="/quotes" />
                     <Mini
-                      label="แปลงเป็นคำสั่งซื้อ"
+                      label="แปลงเป็นออเดอร์"
                       value={
                         data.sales.quotes
                           ? `${((data.sales.converted / data.sales.quotes) * 100).toFixed(0)}%`
@@ -562,7 +562,7 @@ export default function AdminDashboard() {
                           ? money(Number(data.sales.total) / data.sales.orders)
                           : '-'
                       }
-                      hint="บาท ต่อคำสั่งซื้อเสร็จสิ้น"
+                      hint="บาท ต่อออเดอร์ที่เสร็จสิ้น"
                     />
                     <Mini
                       label="ลูกค้าที่ซื้อ"
@@ -593,7 +593,7 @@ export default function AdminDashboard() {
                 </div>
                 <div className="grid content-start gap-6">
                   <Breakdown
-                    title="คำสั่งซื้อตามสถานะ"
+                    title="ออเดอร์ตามสถานะ"
                     rows={data.sales.orderStatuses}
                     badge
                     showAmount
@@ -612,35 +612,35 @@ export default function AdminDashboard() {
                 <DetailTable
                   title="สินค้าขายดี 10 อันดับ"
                   rows={d.products}
-                  columns={named('คำสั่งซื้อ')}
+                  columns={named('ออเดอร์')}
                   empty="ยังไม่มีสินค้าขาย"
                   href="/reports/sales/products"
                 />
                 <DetailTable
                   title="ลูกค้ายอดสูง 10 อันดับ"
                   rows={d.customers}
-                  columns={named('คำสั่งซื้อ')}
+                  columns={named('ออเดอร์')}
                   empty="ยังไม่มีลูกค้าซื้อ"
                   href="/reports/sales/customers"
                 />
                 <DetailTable
                   title="ผู้ขายยอดสูง 10 อันดับ"
                   rows={d.sellers}
-                  columns={named('คำสั่งซื้อ')}
+                  columns={named('ออเดอร์')}
                   empty="ยังไม่มียอดผู้ขาย"
                   href="/reports/sales/sellers"
                 />
                 <DetailTable
                   title="ยอดตามเขตขาย"
                   rows={d.territories}
-                  columns={named('คำสั่งซื้อ')}
+                  columns={named('ออเดอร์')}
                   empty="ยังไม่มียอดตามเขต"
                 />
                 <div className="xl:col-span-2">
                   <DetailTable
-                    title="คำสั่งซื้อล่าสุด"
+                    title="ออเดอร์ล่าสุด"
                     rows={d.orders}
-                    empty="ไม่มีคำสั่งซื้อในช่วงนี้"
+                    empty="ไม่มีออเดอร์ในช่วงนี้"
                     href="/orders"
                     columns={[
                       { label: 'เลขที่', render: (r) => linkTo('/orders/' + r.id, r.code) },
@@ -811,12 +811,12 @@ export default function AdminDashboard() {
                   />
                   <div>
                     <DetailTable
-                      title="คำสั่งซื้อเสร็จสิ้นที่ยังไม่วางบิล"
+                      title="ออเดอร์เสร็จสิ้นที่ยังไม่วางบิล"
                       rows={d.uninvoiced}
-                      empty="วางบิลครบทุกคำสั่งซื้อแล้ว"
+                      empty="วางบิลครบทุกออเดอร์แล้ว"
                       href="/billing/create"
                       columns={[
-                        { label: 'คำสั่งซื้อ', render: (r) => linkTo('/orders/' + r.id, r.code) },
+                        { label: 'ออเดอร์', render: (r) => linkTo('/orders/' + r.id, r.code) },
                         { label: 'ลูกค้า', render: (r) => r.customerName },
                         { label: 'ยอด (บาท)', align: 'right', render: (r) => money(r.amount) },
                       ]}
@@ -1191,7 +1191,7 @@ export default function AdminDashboard() {
                         hint="ในช่วงนี้"
                       />
                       <Mini
-                        label="คำสั่งซื้อที่ใช้โปร"
+                        label="ออเดอร์ที่ใช้โปร"
                         value={num(data.products.promotionOrders)}
                         hint="ในช่วงนี้"
                       />
@@ -1217,7 +1217,7 @@ export default function AdminDashboard() {
                   },
                   { label: 'สถานะ', render: (r) => <StatusBadge value={r.status} /> },
                   { label: 'ใช้ในใบเสนอราคา', align: 'right', render: (r) => num(r.quotes) },
-                  { label: 'ใช้ในคำสั่งซื้อ', align: 'right', render: (r) => num(r.orders) },
+                  { label: 'ใช้ในออเดอร์', align: 'right', render: (r) => num(r.orders) },
                 ]}
               />
             )}

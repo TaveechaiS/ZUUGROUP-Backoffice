@@ -55,10 +55,10 @@ export default function Page() {
 
   return (
     <section
-      aria-label="สร้างคำสั่งซื้อ"
+      aria-label="สร้างออเดอร์"
       className="relative min-h-80 min-w-0 w-full px-4 py-6 md:px-6 md:py-8"
     >
-      <h2 className="mb-6 text-lg poppins-semibold text-[#344256]">สร้างคำสั่งซื้อ</h2>
+      <h2 className="mb-6 text-lg poppins-semibold text-[#344256]">สร้างออเดอร์</h2>
       {!options ? (
         loadError ? (
           <div role="alert" className="flex gap-3 text-sm poppins-regular text-red-600">
@@ -79,7 +79,7 @@ export default function Page() {
         )
       ) : !canCreate ? (
         <p role="alert" className="text-sm poppins-regular text-red-600">
-          บัญชีนี้ไม่มีสิทธิ์สร้างคำสั่งซื้อ
+          บัญชีนี้ไม่มีสิทธิ์สร้างออเดอร์
         </p>
       ) : (
         <DocumentForm
@@ -94,7 +94,7 @@ export default function Page() {
       )}
       <ConfirmationDialog
         isOpen={Boolean(pending)}
-        title="ยืนยันสร้างคำสั่งซื้อ?"
+        title="ยืนยันสร้างออเดอร์?"
         description="ระบบจะบันทึกเอกสารและจองล็อตสินค้าทันที"
         variant="primary"
         confirmLabel="ยืนยัน"
@@ -107,7 +107,7 @@ export default function Page() {
       />
       <SuccessAlertComponent
         isOpen={Boolean(saved)}
-        title={saved ? `สร้างคำสั่งซื้อ ${saved.code} และจองสินค้าแล้ว` : ''}
+        title={saved ? `สร้างออเดอร์ ${saved.code} และจองสินค้าแล้ว` : ''}
         onClose={() => {
           if (saved) router.push(`/orders/${saved.id}`);
         }}

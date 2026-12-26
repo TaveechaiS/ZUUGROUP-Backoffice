@@ -22,7 +22,7 @@ const margin: ReportColumn[] = [
 ];
 const orders: ReportColumn = {
   key: 'orders',
-  label: 'คำสั่งซื้อ',
+  label: 'ออเดอร์',
   align: 'right',
   render: (r) => count(r.orders),
 };
@@ -89,13 +89,13 @@ const views = {
   },
   details: {
     title: 'รายละเอียดรายการขาย',
-    searchPlaceholder: 'เลขที่คำสั่งซื้อ ลูกค้า หรือสินค้า',
+    searchPlaceholder: 'เลขที่ออเดอร์ ลูกค้า หรือสินค้า',
     emptyTitle: 'ไม่พบรายการขายในช่วงวันที่นี้',
     columns: [
       { key: 'soldOn', label: 'วันที่ขาย', render: (r) => dateOnly(String(r.soldOn)) },
       {
         key: 'orderCode',
-        label: 'เลขที่คำสั่งซื้อ',
+        label: 'เลขที่ออเดอร์',
         render: (r) => (
           <Link
             href={'/orders/' + String(r.orderId)}

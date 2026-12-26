@@ -275,7 +275,7 @@ export function RankList({
     return (
       <NotFoundComponent
         title={empty}
-        description="ยังไม่มีคำสั่งซื้อเสร็จสิ้นในเดือนนี้"
+        description="ยังไม่มีออเดอร์เสร็จสิ้นในเดือนนี้"
         onRefresh={onRefresh}
       />
     );

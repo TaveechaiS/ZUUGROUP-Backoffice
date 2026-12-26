@@ -99,11 +99,11 @@ export default function Page() {
             </button>
           </div>
         ) : (
-          <LoadingComponent isVisible variant="content" label="กำลังโหลดคำสั่งซื้อ..." />
+          <LoadingComponent isVisible variant="content" label="กำลังโหลดออเดอร์..." />
         )
       ) : !orders.length ? (
         <NotFoundComponent
-          title="ไม่มีคำสั่งซื้อเสร็จสิ้นที่รอวางบิล"
+          title="ไม่มีออเดอร์ที่เสร็จสิ้นรอวางบิล"
           backLabel="กลับรายการใบแจ้งหนี้"
           onBack={() => router.push('/billing')}
         />
@@ -112,7 +112,7 @@ export default function Page() {
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
-            if (!order) return setError('กรุณาเลือกคำสั่งซื้อ');
+            if (!order) return setError('กรุณาเลือกออเดอร์');
             if (!issueDate || issueDate > bangkokToday())
               return setError('วันที่ออกต้องไม่เกินวันนี้');
             setError('');
@@ -123,7 +123,7 @@ export default function Page() {
             <Section title="ข้อมูลใบแจ้งหนี้" open>
               <div className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
                 <label className="min-w-0">
-                  <FieldLabel text="คำสั่งซื้อ (เสร็จสิ้น ยังไม่วางบิล)" required />
+                  <FieldLabel text="ออเดอร์ (เสร็จสิ้น ยังไม่วางบิล)" required />
                   <select
                     value={orderId}
                     onChange={(event) => {
@@ -132,7 +132,7 @@ export default function Page() {
                     }}
                     className={inputClass}
                   >
-                    <option value="">เลือกคำสั่งซื้อ</option>
+                    <option value="">เลือกออเดอร์</option>
                     {orders.map((item) => (
                       <option key={item.id} value={item.id}>
                         {item.code} · {item.customerName} · {money(item.amount)}
@@ -198,7 +198,7 @@ export default function Page() {
       <ConfirmationDialog
         isOpen={confirm}
         title="ยืนยันออกใบแจ้งหนี้?"
-        description="ยอดเรียกเก็บเท่ากับยอดคำสั่งซื้อ ครบกำหนดตามเครดิตของลูกค้า"
+        description="ยอดเรียกเก็บเท่ากับยอดของออเดอร์ ครบกำหนดตามเครดิตของลูกค้า"
         variant="primary"
         confirmLabel="ยืนยัน"
         busyLabel="กำลังบันทึก..."

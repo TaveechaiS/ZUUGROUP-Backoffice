@@ -21,7 +21,7 @@ export default function SalesDocumentSecondarySidebar({
   const pages = [
     {
       href: parentHref,
-      label: quote ? 'รายการใบเสนอราคา' : billing ? 'รายการใบแจ้งหนี้' : 'รายการคำสั่งซื้อ',
+      label: quote ? 'รายการใบเสนอราคา' : billing ? 'รายการใบแจ้งหนี้' : 'รายการออเดอร์',
     },
     ...ADMIN_PAGES.filter((page) => page.parentHref === parentHref && canCreate),
   ];
@@ -29,7 +29,7 @@ export default function SalesDocumentSecondarySidebar({
   return (
     <SecondarySidebarFrame>
       <nav
-        aria-label={quote ? 'เมนูใบเสนอราคา' : billing ? 'เมนูวางบิล' : 'เมนูคำสั่งซื้อ'}
+        aria-label={quote ? 'เมนูใบเสนอราคา' : billing ? 'เมนูวางบิล' : 'เมนูออเดอร์'}
         className="flex gap-1 overflow-x-auto p-2 md:flex-col md:gap-2 md:px-0 md:py-5"
       >
         {pages.map((page) => {

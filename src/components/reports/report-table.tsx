@@ -260,7 +260,7 @@ export default function ReportTable({
           className={`m-0 grid grid-cols-2 gap-3 ${result.summary.cost !== undefined ? 'lg:grid-cols-3 2xl:grid-cols-6' : 'lg:grid-cols-4'}`}
         >
           {[
-            ['คำสั่งซื้อ', count(result.summary.orders) + ' ใบ'],
+            ['ออเดอร์', count(result.summary.orders) + ' ใบ'],
             ['จำนวนสินค้า', count(result.summary.quantity) + ' ชิ้น'],
             ['ยอดขาย (รวม VAT)', money(result.summary.total) + ' บาท'],
             ['ยอดก่อน VAT', money(result.summary.net) + ' บาท'],
