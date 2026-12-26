@@ -40,6 +40,19 @@ import {
   type AppliedPromotion,
 } from '@/server/promotions/apply';
 import { linePrice, saleProduct } from '@/server/operations/pricing';
+import {
+  assertBookWarehouseCode,
+  bookLot,
+  bookReceipt,
+  mainOnly,
+} from '@/server/operations/book-warehouse';
+import {
+  BOOK_COMMAND_UNSUPPORTED,
+  BOOK_HIDDEN_COMMANDS,
+  BOOK_WAREHOUSE_CODE,
+  BOOK_WAREHOUSE_NAME,
+  isBookScope,
+} from '@/config/project-scope';
 import { COST_ROLES, isSeller, ORDER_ACTION_ROLES } from '@/config/roles';
 export type Actor = { id: string; roleId: string; name: string };
 export type Tx = Prisma.TransactionClient;
@@ -199,6 +212,7 @@ async function warehouse(tx: Tx, warehouseId: string) {
     Prisma.sql`SELECT id,code FROM warehouses WHERE id=${warehouseId}::uuid AND code IN ('MAIN','MARKETING','DISPOSAL')`,
   );
   if (!rows[0]) throw new RecordError(400, 'ไม่พบคลังสินค้าใน 3 คลังที่ใช้งาน');
+  assertBookWarehouseCode(rows[0].code);
   return rows[0];
 }
 const mainWarehouse = async (tx: Tx) => {
@@ -241,6 +255,8 @@ export async function inventoryWrite(actor: Actor, raw: unknown) {
   allow(actor, ['ADMIN']);
   const body = object(raw);
   const action = str(body.action, 'คำสั่ง');
+  if (isBookScope() && BOOK_HIDDEN_COMMANDS.includes(action))
+    throw new RecordError(400, BOOK_COMMAND_UNSUPPORTED);
   return command(actor, body, `inventory.${action}`, async (tx) => {
     if (action === 'policy') {
       const saleMonths = qty(body.saleMonths, true),
@@ -332,6 +348,14 @@ export async function inventoryWrite(actor: Actor, raw: unknown) {
     l = await lot(tx, lotId);
     const reason = str(body.reason, 'เหตุผล');
     if (action === 'correct') {
+      // A receipt hidden in the book (TASK-318) cannot be edited there either.
+      if (isBookScope()) {
+        const shown = await query<{ id: string }>(
+          tx,
+          Prisma.sql`SELECT l.id FROM product_lots l WHERE l.id=${lotId}::uuid ${bookLot(Prisma.sql`l.id`)}`,
+        );
+        if (!shown[0]) throw new RecordError(404, 'ไม่พบข้อมูล');
+      }
       const original = (
         await query<{ createdAt: Date; lineId: string | null }>(
           tx,
@@ -347,6 +371,7 @@ export async function inventoryWrite(actor: Actor, raw: unknown) {
       if (expiresOn <= manufacturedOn || manufacturedOn > bangkokDay())
         throw new RecordError(400, 'วันผลิต/วันหมดอายุไม่ถูกต้อง');
       const warehouseId = id(body.warehouseId, 'คลังที่ปรับผลต่าง');
+      if (isBookScope()) await warehouse(tx, warehouseId);
       const orderLine = original.lineId ? await purchaseLine(tx, original.lineId) : null;
       if (orderLine) {
         const others = await receivedExcept(tx, original.lineId!, lotId);
@@ -390,6 +415,7 @@ export async function inventoryWrite(actor: Actor, raw: unknown) {
       return { data: { id: revisionId, lotId, action } };
     }
     const warehouseId = id(body.warehouseId, 'คลัง');
+    if (isBookScope()) await warehouse(tx, warehouseId);
     const b = await balance(tx, lotId, warehouseId);
     if (action === 'destroy') {
       const wh = await warehouse(tx, warehouseId);
@@ -512,6 +538,11 @@ export async function operationOptions(actor: Actor, scope?: 'receive') {
       tx,
       Prisma.sql`SELECT id,code,name FROM warehouses WHERE code IN ('MAIN','MARKETING','DISPOSAL') ORDER BY code`,
     );
+    const offered = isBookScope()
+      ? warehouses
+          .filter((w) => w.code === BOOK_WAREHOUSE_CODE)
+          .map((w) => ({ ...w, name: BOOK_WAREHOUSE_NAME }))
+      : warehouses;
     const users =
       !scope && actor.roleId === 'ADMIN'
         ? await query<OperationOptions['users'][number]>(
@@ -539,8 +570,18 @@ export async function operationOptions(actor: Actor, scope?: 'receive') {
         )
       : [];
     return scope
-      ? { data: { products, warehouses, actor, nextReceiptCode, openLines } }
-      : { data: { products, customers, warehouses, users, actor, policy: p!, nextReceiptCode } };
+      ? { data: { products, warehouses: offered, actor, nextReceiptCode, openLines } }
+      : {
+          data: {
+            products,
+            customers,
+            warehouses: offered,
+            users,
+            actor,
+            policy: p!,
+            nextReceiptCode,
+          },
+        };
   });
 }
 export function page(params: URLSearchParams) {
@@ -565,6 +606,14 @@ function safeLot(row: StockRow, actor: Actor, p: Policy) {
   }
   return result;
 }
+/** A lot with no MAIN balance: its own data, no warehouse. */
+const outsideMain = (row: StockRow): StockRow => ({
+  ...row,
+  warehouseId: '',
+  warehouseName: '',
+  warehouseCode: '',
+  disposalDestroyed: false,
+});
 const stockSelect = Prisma.sql`l.id AS "lotId",(l.id::text||':'||w.id::text) AS id,l.product_id AS "productId",p.name AS "productName",p.code AS "productCode",p.unit,l.lot_number AS "lotNumber",l.receipt_id AS "receiptId",r.code AS "receiptCode",r.source,w.id AS "warehouseId",w.name AS "warehouseName",w.code AS "warehouseCode",b.quantity,b.reserved,(b.quantity-b.reserved) AS available,l.received_quantity AS "receivedQuantity",l.total_cost::text AS "totalCost",(l.total_cost/l.received_quantity)::text AS "unitCost",l.manufactured_on::text AS "manufacturedOn",l.expires_on::text AS "expiresOn",l.created_at::text AS "createdAt",l.condition,EXISTS(SELECT 1 FROM stock_movements sm WHERE sm.lot_id=l.id AND sm.warehouse_id=w.id AND sm.kind='ทำลายแล้ว') AS "disposalDestroyed"`;
 const stockFrom = Prisma.sql`product_lots l JOIN products p ON p.id=l.product_id JOIN stock_receipts r ON r.id=l.receipt_id JOIN stock_balances b ON b.lot_id=l.id JOIN warehouses w ON w.id=b.warehouse_id`;
 export async function inventoryRead(actor: Actor, params: URLSearchParams) {
@@ -580,6 +629,7 @@ export async function inventoryRead(actor: Actor, params: URLSearchParams) {
       throw new RecordError(400, 'ขอบเขตหรือรูปแบบข้อมูลไม่ถูกต้อง');
   }
   const view = params.get('view') ?? 'stock';
+  assertBookWarehouseCode(params.get('warehouseCode'));
   if (view === 'options') {
     const scope = params.get('scope');
     if (scope !== null && scope !== 'receive') throw new RecordError(400, 'ขอบเขตข้อมูลไม่ถูกต้อง');
@@ -590,14 +640,18 @@ export async function inventoryRead(actor: Actor, params: URLSearchParams) {
   return getPrismaClient().$transaction(
     async (tx) => {
       const p = await policy(tx);
+      const requestedId = params.get('warehouseId');
+      if (isBookScope() && requestedId) await warehouse(tx, id(requestedId));
       if (view === 'products' || view === 'lots' || view === 'receipt-items') {
         const categoryId = params.get('categoryId');
         const productTypeId = params.get('productTypeId');
         const brandId = params.get('brandId');
         const category = Prisma.sql`${categoryId ? Prisma.sql`AND p.category_id=${id(categoryId)}::uuid` : Prisma.empty} ${productTypeId ? Prisma.sql`AND p.details->'options'->>'ประเภทผลิตภัณฑ์'=${id(productTypeId, 'ประเภทผลิตภัณฑ์')}` : Prisma.empty} ${brandId ? Prisma.sql`AND p.details->'options'->>'ยี่ห้อ'=${id(brandId, 'ยี่ห้อ')}` : Prisma.empty}`;
-        const warehouseCode = params.get('warehouseCode') ?? '';
-        if (warehouseCode && !['MAIN', 'MARKETING', 'DISPOSAL'].includes(warehouseCode))
+        const requestedCode = params.get('warehouseCode') ?? '';
+        if (requestedCode && !['MAIN', 'MARKETING', 'DISPOSAL'].includes(requestedCode))
           throw new RecordError(400, 'คลังสินค้าไม่ถูกต้อง');
+        // The warehouse whose stock is counted; the book always counts MAIN.
+        const warehouseCode = isBookScope() ? BOOK_WAREHOUSE_CODE : requestedCode;
         const expiry = params.get('expiry') ?? '';
         if (!['', 'near', 'expired'].includes(expiry))
           throw new RecordError(400, 'ตัวกรองอายุไม่ถูกต้อง');
@@ -744,15 +798,20 @@ export async function inventoryRead(actor: Actor, params: URLSearchParams) {
         const remaining = params.get('remaining') ?? 'false';
         if (!['true', 'false'].includes(remaining))
           throw new RecordError(400, 'ตัวกรองล็อตคงเหลือไม่ถูกต้อง');
+        // Lot history and receipts stay listed in the book even with nothing left in MAIN.
         const activeScope =
-          remaining === 'true' || warehouseCode
+          remaining === 'true' || requestedCode
             ? Prisma.sql`AND (EXISTS(SELECT 1 FROM stock_balances sb JOIN warehouses wh ON wh.id=sb.warehouse_id WHERE sb.lot_id=l.id AND sb.quantity>0 ${warehouseCode ? Prisma.sql`AND wh.code=${warehouseCode}` : Prisma.empty}) ${remaining === 'true' && (!warehouseCode || warehouseCode === 'DISPOSAL') ? Prisma.sql`OR EXISTS(SELECT 1 FROM stock_movements sm JOIN warehouses dw ON dw.id=sm.warehouse_id WHERE sm.lot_id=l.id AND dw.code='DISPOSAL' AND sm.kind='ทำลายแล้ว')` : Prisma.empty})`
             : Prisma.empty;
         const receiptRange =
           view === 'receipt-items'
             ? optionalRange(params, Prisma.sql`l.created_at`, true)
             : Prisma.empty;
-        const where = Prisma.sql`(p.name ILIKE ${like} OR p.code ILIKE ${like} OR l.lot_number ILIKE ${like} OR EXISTS(SELECT 1 FROM stock_receipts sr WHERE sr.id=l.receipt_id AND sr.code ILIKE ${like})) ${category} ${warehouse} ${product} ${selectedLot} ${expiryFilter} ${dateFilter} ${activeScope} ${receiptRange}`;
+        // Receipt lists leave out what was received elsewhere; the current-stock list keeps
+        // every lot that still counts in MAIN.
+        const history = view === 'receipt-items' || remaining !== 'true';
+        const shown = history ? bookLot(Prisma.sql`l.id`) : Prisma.empty;
+        const where = Prisma.sql`(p.name ILIKE ${like} OR p.code ILIKE ${like} OR l.lot_number ILIKE ${like} OR EXISTS(SELECT 1 FROM stock_receipts sr WHERE sr.id=l.receipt_id AND sr.code ILIKE ${like})) ${category} ${warehouse} ${product} ${selectedLot} ${expiryFilter} ${dateFilter} ${activeScope} ${receiptRange} ${shown}`;
         const sortColumns: Record<string, Prisma.Sql> = {
           receiptCode: Prisma.sql`(SELECT code FROM stock_receipts WHERE id=l.receipt_id)`,
           lotNumber: Prisma.sql`l.lot_number`,
@@ -764,9 +823,9 @@ export async function inventoryRead(actor: Actor, params: URLSearchParams) {
           receivedQuantity: Prisma.sql`l.received_quantity`,
           condition: Prisma.sql`l.condition`,
           quantity: Prisma.sql`(SELECT COALESCE(sum(sb.quantity),0) FROM stock_balances sb JOIN warehouses wh ON wh.id=sb.warehouse_id WHERE sb.lot_id=l.id ${warehouseCode ? Prisma.sql`AND wh.code=${warehouseCode}` : Prisma.empty})`,
-          reserved: Prisma.sql`(SELECT COALESCE(sum(sb.reserved),0) FROM stock_balances sb WHERE sb.lot_id=l.id)`,
-          available: Prisma.sql`(SELECT COALESCE(sum(sb.quantity-sb.reserved),0) FROM stock_balances sb WHERE sb.lot_id=l.id)`,
-          warehouseName: Prisma.sql`(SELECT min(wh.name) FROM stock_balances sb JOIN warehouses wh ON wh.id=sb.warehouse_id WHERE sb.lot_id=l.id AND sb.quantity>0)`,
+          reserved: Prisma.sql`(SELECT COALESCE(sum(sb.reserved),0) FROM stock_balances sb WHERE sb.lot_id=l.id ${mainOnly(Prisma.sql`sb.warehouse_id`)})`,
+          available: Prisma.sql`(SELECT COALESCE(sum(sb.quantity-sb.reserved),0) FROM stock_balances sb WHERE sb.lot_id=l.id ${mainOnly(Prisma.sql`sb.warehouse_id`)})`,
+          warehouseName: Prisma.sql`(SELECT min(wh.name) FROM stock_balances sb JOIN warehouses wh ON wh.id=sb.warehouse_id WHERE sb.lot_id=l.id AND sb.quantity>0 ${mainOnly(Prisma.sql`sb.warehouse_id`)})`,
           disposalDestroyed: Prisma.sql`EXISTS(SELECT 1 FROM stock_movements sm WHERE sm.lot_id=l.id AND sm.kind='ทำลายแล้ว')`,
         };
         if (seesCost(actor)) {
@@ -789,6 +848,18 @@ export async function inventoryRead(actor: Actor, params: URLSearchParams) {
           tx,
           Prisma.sql`SELECT count(*)::int AS total FROM product_lots l JOIN products p ON p.id=l.product_id WHERE ${where}`,
         );
+        if (isBookScope() && history && lotId && !counts[0].total)
+          throw new RecordError(404, 'ไม่พบข้อมูล');
+        // Lots whose stock counts here but whose receipt page is hidden: shown without a link.
+        const unlinked = new Set<string>();
+        if (isBookScope() && !history && ids.length) {
+          const linked = await query<{ id: string }>(
+            tx,
+            Prisma.sql`SELECT l.id FROM product_lots l WHERE l.id IN (${Prisma.join(ids.map((x) => Prisma.sql`${x.id}::uuid`))}) ${bookLot(Prisma.sql`l.id`)}`,
+          );
+          for (const x of ids)
+            if (!linked.some((item) => item.id === x.id)) unlinked.add(x.id);
+        }
         const balances = ids.length
           ? await query<StockRow>(
               tx,
@@ -796,16 +867,22 @@ export async function inventoryRead(actor: Actor, params: URLSearchParams) {
             )
           : [];
         const data: LotRow[] = ids.map(({ id: lotId }) => {
-          const rows = balances.filter((r) => r.lotId === lotId).map((r) => safeLot(r, actor, p));
+          const all = balances.filter((r) => r.lotId === lotId).map((r) => safeLot(r, actor, p));
+          // The book counts and lists the MAIN balance only; the lot itself stays visible.
+          const rows = isBookScope()
+            ? all.filter((r) => r.warehouseCode === BOOK_WAREHOUSE_CODE)
+            : all;
+          const base = rows[0] ?? (all[0] && outsideMain(all[0]));
           const quantity = rows.reduce((n, r) => n + r.quantity, 0),
             reserved = rows.reduce((n, r) => n + r.reserved, 0);
           return {
-            ...rows[0],
+            ...base,
             id: lotId,
             quantity,
             reserved,
             available: quantity - reserved,
             balances: rows,
+            ...(unlinked.has(lotId) ? { receiptHidden: true } : {}),
           };
         });
         return {
@@ -820,7 +897,7 @@ export async function inventoryRead(actor: Actor, params: URLSearchParams) {
         const w = warehouseFilter
           ? Prisma.sql`AND w.id=${id(warehouseFilter)}::uuid`
           : Prisma.empty;
-        const where = Prisma.sql`(p.name ILIKE ${like} OR p.code ILIKE ${like} OR l.lot_number ILIKE ${like}) ${w}`;
+        const where = Prisma.sql`(p.name ILIKE ${like} OR p.code ILIKE ${like} OR l.lot_number ILIKE ${like}) ${w} ${mainOnly(Prisma.sql`b.warehouse_id`)}`;
         const data = await query<StockRow>(
           tx,
           Prisma.sql`SELECT ${stockSelect} FROM ${stockFrom} WHERE ${where} ORDER BY l.expires_on,l.id,w.id OFFSET ${offset} LIMIT ${limit}`,
@@ -850,13 +927,13 @@ export async function inventoryRead(actor: Actor, params: URLSearchParams) {
           actorName: string;
         }>(
           tx,
-          Prisma.sql`SELECT r.id,r.code,r.source,r.notes,r.created_at::text AS "createdAt",u.name AS "actorName" FROM stock_receipts r JOIN users u ON u.id=r.actor_user_id WHERE (r.code ILIKE ${like} OR r.source ILIKE ${like}) ${receiptFilter} ORDER BY r.created_at DESC,r.id OFFSET ${offset} LIMIT ${limit}`,
+          Prisma.sql`SELECT r.id,r.code,r.source,r.notes,r.created_at::text AS "createdAt",u.name AS "actorName" FROM stock_receipts r JOIN users u ON u.id=r.actor_user_id WHERE (r.code ILIKE ${like} OR r.source ILIKE ${like}) ${receiptFilter} ${bookReceipt(Prisma.sql`r.id`)} ORDER BY r.created_at DESC,r.id OFFSET ${offset} LIMIT ${limit}`,
         );
         const data = [];
         for (const r of rows) {
           const lots = await query<StockRow>(
             tx,
-            Prisma.sql`SELECT ${stockSelect} FROM ${stockFrom} WHERE r.id=${r.id}::uuid ORDER BY l.id,w.id`,
+            Prisma.sql`SELECT ${stockSelect} FROM ${stockFrom} WHERE r.id=${r.id}::uuid ${mainOnly(Prisma.sql`b.warehouse_id`)} ${bookLot(Prisma.sql`l.id`)} ORDER BY l.id,w.id`,
           );
           const revisions = await query<{
             id: string;
@@ -869,15 +946,17 @@ export async function inventoryRead(actor: Actor, params: URLSearchParams) {
           }>(
             tx,
             seesCost(actor)
-              ? Prisma.sql`SELECT v.id,v.lot_id AS "lotId",v.reason,v.created_at::text AS "createdAt",u.name AS "actorName",v.before_data AS "beforeData",v.after_data AS "afterData" FROM receipt_revisions v JOIN users u ON u.id=v.actor_user_id JOIN product_lots l ON l.id=v.lot_id WHERE l.receipt_id=${r.id}::uuid ORDER BY v.created_at`
-              : Prisma.sql`SELECT v.id,v.lot_id AS "lotId",v.reason,v.created_at::text AS "createdAt",u.name AS "actorName" FROM receipt_revisions v JOIN users u ON u.id=v.actor_user_id JOIN product_lots l ON l.id=v.lot_id WHERE l.receipt_id=${r.id}::uuid ORDER BY v.created_at`,
+              ? Prisma.sql`SELECT v.id,v.lot_id AS "lotId",v.reason,v.created_at::text AS "createdAt",u.name AS "actorName",v.before_data AS "beforeData",v.after_data AS "afterData" FROM receipt_revisions v JOIN users u ON u.id=v.actor_user_id JOIN product_lots l ON l.id=v.lot_id WHERE l.receipt_id=${r.id}::uuid ${bookLot(Prisma.sql`l.id`)} ORDER BY v.created_at`
+              : Prisma.sql`SELECT v.id,v.lot_id AS "lotId",v.reason,v.created_at::text AS "createdAt",u.name AS "actorName" FROM receipt_revisions v JOIN users u ON u.id=v.actor_user_id JOIN product_lots l ON l.id=v.lot_id WHERE l.receipt_id=${r.id}::uuid ${bookLot(Prisma.sql`l.id`)} ORDER BY v.created_at`,
           );
           data.push({ ...r, lots: lots.map((l) => safeLot(l, actor, p)), revisions });
         }
         const count = await query<{ total: number }>(
           tx,
-          Prisma.sql`SELECT count(*)::int AS total FROM stock_receipts r WHERE (r.code ILIKE ${like} OR r.source ILIKE ${like}) ${receiptFilter}`,
+          Prisma.sql`SELECT count(*)::int AS total FROM stock_receipts r WHERE (r.code ILIKE ${like} OR r.source ILIKE ${like}) ${receiptFilter} ${bookReceipt(Prisma.sql`r.id`)}`,
         );
+        if (isBookScope() && receiptId && !count[0].total)
+          throw new RecordError(404, 'ไม่พบข้อมูล');
         return pageResult(data, count[0].total, offset, limit);
       }
       if (view === 'movements') {
@@ -897,11 +976,11 @@ export async function inventoryRead(actor: Actor, params: URLSearchParams) {
         );
         const rows = await query(
           tx,
-          Prisma.sql`SELECT m.id,m.lot_id AS "lotId",l.lot_number AS "lotNumber",p.name AS "productName",w.name AS "warehouseName",m.quantity,m.kind,m.source_id AS "sourceId",m.reason,u.name AS "actorName",m.occurred_at::text AS "occurredAt" FROM stock_movements m JOIN product_lots l ON l.id=m.lot_id JOIN products p ON p.id=l.product_id JOIN warehouses w ON w.id=m.warehouse_id JOIN users u ON u.id=m.actor_user_id WHERE p.name ILIKE ${like} OR l.lot_number ILIKE ${like} ORDER BY ${order} OFFSET ${offset} LIMIT ${limit}`,
+          Prisma.sql`SELECT m.id,m.lot_id AS "lotId",l.lot_number AS "lotNumber",p.name AS "productName",w.name AS "warehouseName",m.quantity,m.kind,m.source_id AS "sourceId",m.reason,u.name AS "actorName",m.occurred_at::text AS "occurredAt" FROM stock_movements m JOIN product_lots l ON l.id=m.lot_id JOIN products p ON p.id=l.product_id JOIN warehouses w ON w.id=m.warehouse_id JOIN users u ON u.id=m.actor_user_id WHERE (p.name ILIKE ${like} OR l.lot_number ILIKE ${like}) ${mainOnly(Prisma.sql`m.warehouse_id`)} ORDER BY ${order} OFFSET ${offset} LIMIT ${limit}`,
         );
         const count = await query<{ total: number }>(
           tx,
-          Prisma.sql`SELECT count(*)::int AS total FROM stock_movements m JOIN product_lots l ON l.id=m.lot_id JOIN products p ON p.id=l.product_id WHERE p.name ILIKE ${like} OR l.lot_number ILIKE ${like}`,
+          Prisma.sql`SELECT count(*)::int AS total FROM stock_movements m JOIN product_lots l ON l.id=m.lot_id JOIN products p ON p.id=l.product_id WHERE (p.name ILIKE ${like} OR l.lot_number ILIKE ${like}) ${mainOnly(Prisma.sql`m.warehouse_id`)}`,
         );
         return pageResult(rows, count[0].total, offset, limit);
       }

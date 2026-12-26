@@ -6,6 +6,12 @@ import { sqlTableOrder } from '@/server/validation/table-sort';
 import { addDays, bangkokDay } from '@/server/operations/domain';
 import { page, pageResult, query, seesCost, type Actor } from '@/server/operations/service';
 import { reportRange, likeOf } from './range';
+import {
+  assertBookWarehouseCode,
+  bookLotLink,
+  mainOnly,
+} from '@/server/operations/book-warehouse';
+import { BOOK_WAREHOUSE_CODE, isBookScope } from '@/config/project-scope';
 
 export const INVENTORY_REPORT_VIEWS = [
   'summary',
@@ -26,7 +32,8 @@ export const MOVEMENT_KINDS = [
 export const EXPIRY_DAYS = 90;
 export const LOW_STOCK = 50;
 
-export const stockByProduct = Prisma.sql`LEFT JOIN LATERAL (
+// A function so PROJECT_SCOPE=book (MAIN only, TASK-318) is read when the query is built.
+export const stockByProduct = () => Prisma.sql`LEFT JOIN LATERAL (
   SELECT
     COALESCE(sum(b.quantity) FILTER (WHERE w.code='MAIN'),0)::int AS main,
     COALESCE(sum(b.reserved) FILTER (WHERE w.code='MAIN'),0)::int AS reserved,
@@ -35,12 +42,12 @@ export const stockByProduct = Prisma.sql`LEFT JOIN LATERAL (
     COALESCE(sum(b.quantity),0)::int AS quantity,
     COALESCE(sum(b.quantity*l.total_cost/NULLIF(l.received_quantity,0)),0) AS value
   FROM product_lots l JOIN stock_balances b ON b.lot_id=l.id JOIN warehouses w ON w.id=b.warehouse_id
-  WHERE l.product_id=p.id
+  WHERE l.product_id=p.id ${mainOnly(Prisma.sql`b.warehouse_id`)}
 ) st ON true`;
 
 type Spec = {
   select: (cost: boolean) => Prisma.Sql;
-  from: Prisma.Sql;
+  from: () => Prisma.Sql;
   where: (params: URLSearchParams, like: string, range: { from: string; to: string }) => Prisma.Sql;
   sort: Record<string, Prisma.Sql>;
   fallback: Prisma.Sql;
@@ -49,7 +56,7 @@ type Spec = {
 };
 
 function warehouseFilter(params: URLSearchParams, column: Prisma.Sql) {
-  const code = params.get('warehouseCode') ?? '';
+  const code = isBookScope() ? BOOK_WAREHOUSE_CODE : (params.get('warehouseCode') ?? '');
   if (!code) return Prisma.sql`true`;
   if (!['MAIN', 'MARKETING', 'DISPOSAL'].includes(code))
     throw new RecordError(400, 'คลังไม่ถูกต้อง');
@@ -60,7 +67,7 @@ const specs: Record<(typeof INVENTORY_REPORT_VIEWS)[number], Spec> = {
   summary: {
     select: (cost) =>
       Prisma.sql`p.id,p.code,p.name,p.unit,st.main,st.reserved,(st.main-st.reserved) AS available,st.marketing,st.disposal,st.quantity,${cost ? Prisma.sql`round(st.value,2)::text` : Prisma.sql`NULL`} AS value`,
-    from: Prisma.sql`products p ${stockByProduct}`,
+    from: () => Prisma.sql`products p ${stockByProduct()}`,
     where: (_, like) =>
       Prisma.sql`p.deleted_at IS NULL AND (p.name ILIKE ${like} OR p.code ILIKE ${like})`,
     sort: {
@@ -77,8 +84,8 @@ const specs: Record<(typeof INVENTORY_REPORT_VIEWS)[number], Spec> = {
   },
   movements: {
     select: () =>
-      Prisma.sql`m.id,m.occurred_at AS "occurredAt",m.kind,m.quantity,m.reason,p.code AS "productCode",p.name AS "productName",p.unit,l.lot_number AS "lotNumber",r.code AS "receiptCode",l.id AS "lotId",w.name AS "warehouseName",COALESCE((SELECT x.code FROM stock_receipts x WHERE x.id=m.source_id),(SELECT o.code FROM sales_orders o WHERE o.id=m.source_id),'') AS reference,(SELECT o.id FROM sales_orders o WHERE o.id=m.source_id) AS "orderId",u.name AS "actorName"`,
-    from: Prisma.sql`stock_movements m JOIN product_lots l ON l.id=m.lot_id JOIN products p ON p.id=l.product_id JOIN stock_receipts r ON r.id=l.receipt_id JOIN warehouses w ON w.id=m.warehouse_id JOIN users u ON u.id=m.actor_user_id`,
+      Prisma.sql`m.id,m.occurred_at AS "occurredAt",m.kind,m.quantity,m.reason,p.code AS "productCode",p.name AS "productName",p.unit,l.lot_number AS "lotNumber",r.code AS "receiptCode",${bookLotLink(Prisma.sql`l.id`)} AS "lotId",w.name AS "warehouseName",COALESCE((SELECT x.code FROM stock_receipts x WHERE x.id=m.source_id),(SELECT o.code FROM sales_orders o WHERE o.id=m.source_id),'') AS reference,(SELECT o.id FROM sales_orders o WHERE o.id=m.source_id) AS "orderId",u.name AS "actorName"`,
+    from: () => Prisma.sql`stock_movements m JOIN product_lots l ON l.id=m.lot_id JOIN products p ON p.id=l.product_id JOIN stock_receipts r ON r.id=l.receipt_id JOIN warehouses w ON w.id=m.warehouse_id JOIN users u ON u.id=m.actor_user_id`,
     where: (params, like, range) => {
       const kind = params.get('kind') ?? '';
       if (kind && !(MOVEMENT_KINDS as readonly string[]).includes(kind))
@@ -98,8 +105,8 @@ const specs: Record<(typeof INVENTORY_REPORT_VIEWS)[number], Spec> = {
   },
   expiry: {
     select: () =>
-      Prisma.sql`l.id||':'||w.id AS id,l.id AS "lotId",p.code AS "productCode",p.name AS "productName",p.unit,l.lot_number AS "lotNumber",r.code AS "receiptCode",l.expires_on::text AS "expiresOn",(l.expires_on-${bangkokDay()}::date)::int AS "daysLeft",w.name AS "warehouseName",b.quantity`,
-    from: Prisma.sql`stock_balances b JOIN product_lots l ON l.id=b.lot_id JOIN products p ON p.id=l.product_id JOIN stock_receipts r ON r.id=l.receipt_id JOIN warehouses w ON w.id=b.warehouse_id`,
+      Prisma.sql`l.id||':'||w.id AS id,${bookLotLink(Prisma.sql`l.id`)} AS "lotId",p.code AS "productCode",p.name AS "productName",p.unit,l.lot_number AS "lotNumber",r.code AS "receiptCode",l.expires_on::text AS "expiresOn",(l.expires_on-${bangkokDay()}::date)::int AS "daysLeft",w.name AS "warehouseName",b.quantity`,
+    from: () => Prisma.sql`stock_balances b JOIN product_lots l ON l.id=b.lot_id JOIN products p ON p.id=l.product_id JOIN stock_receipts r ON r.id=l.receipt_id JOIN warehouses w ON w.id=b.warehouse_id`,
     where: (params, like) =>
       Prisma.sql`b.quantity>0 AND l.expires_on<=${addDays(bangkokDay(), EXPIRY_DAYS)}::date AND ${warehouseFilter(params, Prisma.sql`w.code`)} AND (p.name ILIKE ${like} OR p.code ILIKE ${like} OR l.lot_number ILIKE ${like} OR r.code ILIKE ${like})`,
     sort: {
@@ -114,7 +121,7 @@ const specs: Record<(typeof INVENTORY_REPORT_VIEWS)[number], Spec> = {
   'low-stock': {
     select: () =>
       Prisma.sql`p.id,p.code,p.name,p.unit,st.main,st.reserved,(st.main-st.reserved) AS available,st.marketing,st.quantity,CASE WHEN st.main=0 THEN 'สินค้าหมด' ELSE 'สินค้าใกล้หมด' END AS status`,
-    from: Prisma.sql`products p ${stockByProduct}`,
+    from: () => Prisma.sql`products p ${stockByProduct()}`,
     where: (params, like) => {
       const status = params.get('status') ?? '';
       if (status && !['สินค้าหมด', 'สินค้าใกล้หมด'].includes(status))
@@ -134,7 +141,7 @@ const specs: Record<(typeof INVENTORY_REPORT_VIEWS)[number], Spec> = {
   counts: {
     select: () =>
       Prisma.sql`s.id,s.code,s.name,s.status,COALESCE(w.name,'-') AS "warehouseName",s.result_text AS "resultText",s.notes,COALESCE(NULLIF(s.owner,''),'-') AS owner,s.created_at AS "createdAt"`,
-    from: Prisma.sql`stock_count_sessions s LEFT JOIN warehouses w ON w.id=s.warehouse_id`,
+    from: () => Prisma.sql`stock_count_sessions s LEFT JOIN warehouses w ON w.id=s.warehouse_id`,
     where: (params, like, range) =>
       Prisma.sql`s.deleted_at IS NULL AND (s.created_at AT TIME ZONE 'Asia/Bangkok')::date BETWEEN ${range.from}::date AND ${range.to}::date AND ${warehouseFilter(params, Prisma.sql`w.code`)} AND (s.code ILIKE ${like} OR s.name ILIKE ${like} OR s.result_text ILIKE ${like})`,
     sort: {
@@ -153,6 +160,7 @@ export async function inventoryReport(actor: Actor, view: string, params: URLSea
   if (!(INVENTORY_REPORT_VIEWS as readonly string[]).includes(view))
     throw new RecordError(404, 'ไม่พบรายงาน');
   const spec = specs[view as (typeof INVENTORY_REPORT_VIEWS)[number]];
+  assertBookWarehouseCode(params.get('warehouseCode'));
   const cost = seesCost(actor);
   const range = spec.ranged ? reportRange(params) : undefined;
   const { offset, limit, search } = page(params);
@@ -168,11 +176,11 @@ export async function inventoryReport(actor: Actor, view: string, params: URLSea
     async (tx) => {
       const rows = await query<Record<string, unknown>>(
         tx,
-        Prisma.sql`SELECT ${spec.select(cost)} FROM ${spec.from} WHERE ${where} ORDER BY ${order} OFFSET ${offset} LIMIT ${limit}`,
+        Prisma.sql`SELECT ${spec.select(cost)} FROM ${spec.from()} WHERE ${where} ORDER BY ${order} OFFSET ${offset} LIMIT ${limit}`,
       );
       const count = await query<{ total: number }>(
         tx,
-        Prisma.sql`SELECT count(*)::int AS total FROM ${spec.from} WHERE ${where}`,
+        Prisma.sql`SELECT count(*)::int AS total FROM ${spec.from()} WHERE ${where}`,
       );
       return {
         ...pageResult(rows, count[0].total, offset, limit),

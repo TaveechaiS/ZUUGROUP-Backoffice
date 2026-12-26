@@ -146,7 +146,7 @@ const renderReact = (file) => ({
   useState: (init) =>
     React.useState(file.endsWith('admin-dashboard.tsx') && init === false ? true : init),
 });
-function appLoader(extra = {}, dashboards = false) {
+function appLoader(extra = {}, dashboards = false, globals = {}, append = '') {
   const cache = new Map();
   const resolve = (base) =>
     ['', '.ts', '.tsx', '/index.ts', '/index.tsx']
@@ -160,7 +160,8 @@ function appLoader(extra = {}, dashboards = false) {
       mod.exports = { default: JSON.parse(fs.readFileSync(file, 'utf8')) };
       return mod.exports;
     }
-    const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
+    const source = fs.readFileSync(file, 'utf8') + (file === entry ? append : '');
+    const code = ts.transpileModule(source, {
       fileName: file,
       compilerOptions: {
         module: ts.ModuleKind.CommonJS,
@@ -183,6 +184,7 @@ function appLoader(extra = {}, dashboards = false) {
       File,
       FormData,
       crypto,
+      ...globals,
       require(name) {
         if (name in extra) return extra[name];
         if (name in stubs) return stubs[name];
@@ -195,7 +197,11 @@ function appLoader(extra = {}, dashboards = false) {
     });
     return mod.exports;
   }
-  return (file) => loadFile(path.resolve(file));
+  let entry = '';
+  return (file) => {
+    entry = path.resolve(file);
+    return loadFile(entry);
+  };
 }
 const ACTORS = ROLES.map((roleId) => ({ id: crypto.randomUUID(), name: 'T-' + roleId, roleId }));
 const json = (value) => JSON.parse(JSON.stringify(value));
@@ -278,6 +284,512 @@ async function beginCustomerRequest(roleId) {
     'begin',
   );
   return { status: response.status, body: await response.json(), calls };
+}
+
+// TASK-318 (offline): the real services run against a recording fake database.
+async function oneWarehouse() {
+  const MAIN_FILTER = 'IN (SELECT id FROM warehouses WHERE code=';
+  const ids = Object.fromEntries(
+    ['main', 'marketing', 'lot', 'product', 'command', 'other'].map((k) => [k, crypto.randomUUID()]),
+  );
+  const admin = { id: crypto.randomUUID(), name: 'T-ADMIN', roleId: 'ADMIN' };
+  const sql = [];
+  const writes = [];
+  let balanceRows = [];
+  const lotRow = {
+    id: ids.lot,
+    productId: ids.product,
+    receiptId: ids.other,
+    receivedQuantity: 10,
+    totalCost: '100.00',
+    manufacturedOn: '2026-01-01',
+    expiresOn: '2099-01-01',
+    condition: 'ปกติ',
+    createdAt: new Date(),
+    lotNumber: 'GR-1',
+  };
+  const tx = {
+    async $queryRaw(q) {
+      const text = q.sql;
+      sql.push(text);
+      if (text.includes('FROM warehouses WHERE id='))
+        return [
+          q.values[0] === ids.main
+            ? { id: ids.main, code: 'MAIN' }
+            : { id: ids.marketing, code: 'MARKETING' },
+        ];
+      if (text.startsWith('SELECT id,code,name FROM warehouses'))
+        return ['DISPOSAL', 'MAIN', 'MARKETING'].map((code) => ({ id: code, code, name: 'N-' + code }));
+      if (text.includes('FROM operation_commands')) return [];
+      if (text.startsWith('SELECT id FROM products WHERE id=')) return [{ id: ids.product }];
+      if (text.includes('FROM inventory_policy'))
+        return [{ saleMonths: 1, donationMonths: 6, warningDays: 30 }];
+      if (text.startsWith('SELECT quantity,reserved FROM stock_balances'))
+        return [{ quantity: 5, reserved: 0 }];
+      if (text.startsWith('SELECT id,product_id AS "productId",receipt_id')) return [lotRow];
+      if (text.startsWith('SELECT created_at AS "createdAt",purchase_order_line_id'))
+        return [{ createdAt: new Date(), lineId: null }];
+      if (text.includes('count(*)::int AS total')) return [{ total: 1 }];
+      if (text.startsWith('SELECT l.id FROM product_lots')) return [{ id: ids.lot }];
+      if (text.startsWith('SELECT l.id AS "lotId"')) return balanceRows;
+      if (text.startsWith('SELECT r.id,r.code,r.source'))
+        return [{ id: ids.other, code: 'GR-1', source: '', notes: '' }];
+      return [];
+    },
+    async $executeRaw(q) {
+      writes.push(q.sql);
+      return 1;
+    },
+    auditEvent: { create: async () => ({}) },
+  };
+  const db = { $transaction: (fn) => fn(tx) };
+  const dbModule = { getPrismaClient: () => db, readWithConnectionRetry: (fn) => fn(db) };
+  const app = appLoader({ '@/server/db/prisma': dbModule });
+  const ops = app('src/server/operations/service.ts');
+  const reports = app('src/server/reports/inventory.ts');
+  const rejected = (promise, message, label) =>
+    assert.rejects(promise, (e) => e.status === 400 && e.message === message, label);
+  const COMMAND = 'โหมดนี้ไม่รองรับการโอน แจก/บริจาค หรือทำลายสินค้า';
+  const WAREHOUSE = 'โหมดนี้ใช้ได้เฉพาะคลังสินค้า';
+  const body = (action, warehouseId, extra = {}) => ({
+    action,
+    idempotencyKey: ids.command,
+    lotId: ids.lot,
+    warehouseId,
+    reason: 'test',
+    ...extra,
+  });
+  const receive = (warehouseId) => ({
+    action: 'receive',
+    idempotencyKey: ids.command,
+    code: 'GR-' + (Number(today.slice(0, 4)) + 543) + '-00001',
+    lots: [
+      {
+        productId: ids.product,
+        warehouseId,
+        quantity: 1,
+        totalCost: '1.00',
+        manufacturedOn: '2026-01-01',
+        expiresOn: '2099-01-01',
+      },
+    ],
+  });
+  const correct = (warehouseId) =>
+    body('correct', warehouseId, {
+      quantity: 11,
+      totalCost: '100.00',
+      manufacturedOn: '2026-01-01',
+      expiresOn: '2099-01-01',
+    });
+  const balance = (code, quantity, reserved) => ({
+    lotId: ids.lot,
+    productName: 'T-productName',
+    receiptCode: 'GR-1',
+    warehouseId: ids[code === 'MAIN' ? 'main' : 'marketing'],
+    warehouseName: 'N-' + code,
+    warehouseCode: code,
+    quantity,
+    reserved,
+    expiresOn: '2099-01-01',
+    condition: 'ปกติ',
+    totalCost: '100.00',
+    unitCost: '10.00',
+  });
+  const read = (query) => ops.inventoryRead(admin, new URLSearchParams(query));
+  const STOCK_VIEWS = [
+    'view=products',
+    'view=lots',
+    'view=lots&remaining=true',
+    'view=receipt-items',
+    'view=stock',
+    'view=receipts',
+    'view=movements',
+  ];
+  const REPORT_VIEWS = ['summary', 'movements', 'expiry', 'low-stock'];
+  const queriesFor = async (run) => {
+    sql.length = 0;
+    await run();
+    return [...sql];
+  };
+
+  // Book: the other two warehouse pages do not exist and MAIN is renamed.
+  setScope('book');
+  const { getAdminPage } = app('src/config/navigation.ts');
+  for (const path of ['/products/stock/marketing', '/products/stock/disposal']) {
+    for (const role of ROLES) assert.equal(canSeePage(path, role), false, `${role} ${path}`);
+    assert.match(rewrite(await call(path)), /\/_out-of-scope$/, path);
+  }
+  assert.equal(rewrite(await call('/products/stock/main')), '');
+  assert.equal(getAdminPage('/products/stock/main').label, 'คลังสินค้า');
+
+  // Book: transfer, give and destroy are refused before the database is touched.
+  for (const action of ['transfer', 'give', 'destroy'])
+    assert.deepEqual(
+      await queriesFor(() =>
+        rejected(ops.inventoryWrite(admin, body(action, ids.main)), COMMAND, action),
+      ),
+      [],
+    );
+  // Book: another warehouse is refused by every command that names one, with no write of stock.
+  for (const [label, request] of [
+    ['adjust', body('adjust', ids.marketing, { quantity: 1 })],
+    ['condition', body('condition', ids.marketing, { condition: 'ปกติ' })],
+    ['correct', correct(ids.marketing)],
+    ['receive', receive(ids.marketing)],
+  ]) {
+    writes.length = 0;
+    await rejected(ops.inventoryWrite(admin, request), WAREHOUSE, label);
+    // The real transaction rolls back; no stock row may be touched before the check.
+    assert.ok(!writes.some((w) => /stock_balances|stock_movements/.test(w)), label);
+  }
+  writes.length = 0;
+  await ops.inventoryWrite(admin, body('adjust', ids.main, { quantity: 1 }));
+  assert.ok(writes.some((w) => w.includes('UPDATE stock_balances')), 'MAIN still adjusts');
+  writes.length = 0;
+  await ops.inventoryWrite(admin, receive(ids.main));
+  assert.ok(writes.some((w) => w.includes('INSERT INTO stock_balances')), 'MAIN still receives');
+
+  // Book: reads refuse other warehouses and count MAIN only.
+  for (const query of ['view=products&warehouseCode=MARKETING', 'view=lots&warehouseCode=DISPOSAL'])
+    await rejected(read(query), WAREHOUSE, query);
+  await rejected(read('view=stock&warehouseId=' + ids.marketing), WAREHOUSE, 'warehouseId');
+  for (const view of REPORT_VIEWS)
+    await rejected(
+      reports.inventoryReport(admin, view, new URLSearchParams('warehouseCode=DISPOSAL')),
+      WAREHOUSE,
+      view,
+    );
+  balanceRows = [balance('MAIN', 4, 1), balance('MARKETING', 6, 0)];
+  // The SQL condition each view counts MAIN with (lot views filter the rows: checked below).
+  for (const [query, condition] of [
+    ['view=products', 'WHERE w.code=? GROUP BY'],
+    ['view=lots&remaining=true', 'AND wh.code=?'],
+    ['view=stock', MAIN_FILTER],
+    ['view=receipts', MAIN_FILTER],
+    ['view=movements', MAIN_FILTER],
+  ])
+    assert.ok(
+      (await queriesFor(() => read(query))).some((t) => t.includes(condition)),
+      'MAIN only ' + query,
+    );
+  for (const [view, condition] of [
+    ['summary', MAIN_FILTER],
+    ['low-stock', MAIN_FILTER],
+    ['movements', 'w.code=?'],
+    ['expiry', 'w.code=?'],
+  ])
+    assert.ok(
+      (
+        await queriesFor(() => reports.inventoryReport(admin, view, new URLSearchParams()))
+      ).some((t) => t.includes(condition)),
+      'MAIN only report ' + view,
+    );
+  let [row] = (await read('view=lots')).data;
+  assert.deepEqual([row.quantity, row.reserved, row.available, row.balances.length], [4, 1, 3, 1]);
+  // A lot with nothing in MAIN stays listed with 0 and no warehouse.
+  balanceRows = [balance('MARKETING', 6, 0)];
+  [row] = (await read('view=receipt-items')).data;
+  assert.deepEqual(
+    [row.productName, row.quantity, row.balances.length, row.warehouseName],
+    ['T-productName', 0, 0, ''],
+  );
+  const offered = (await read('view=options')).data.warehouses;
+  assert.deepEqual(json(offered), [{ id: 'MAIN', code: 'MAIN', name: 'คลังสินค้า' }]);
+
+  // Full system: the same requests keep the three warehouses.
+  setScope(undefined);
+  assert.equal(getAdminPage('/products/stock/main').label, 'คลังหลัก');
+  for (const path of ['/products/stock/marketing', '/products/stock/disposal'])
+    assert.equal(rewrite(await call(path)), '', path);
+  for (const query of STOCK_VIEWS)
+    assert.ok(
+      !(await queriesFor(() => read(query))).some(
+        (t) => t.includes(MAIN_FILTER) || /WHERE w\.code=\? GROUP BY|AND wh\.code=\?/.test(t),
+      ),
+      'full ' + query,
+    );
+  for (const view of REPORT_VIEWS)
+    assert.ok(
+      !(
+        await queriesFor(() => reports.inventoryReport(admin, view, new URLSearchParams()))
+      ).some((t) => t.includes(MAIN_FILTER)),
+      'full report ' + view,
+    );
+  balanceRows = [balance('MAIN', 4, 1), balance('MARKETING', 6, 0)];
+  [row] = (await read('view=lots')).data;
+  assert.deepEqual([row.quantity, row.balances.length], [10, 2]);
+  assert.equal((await read('view=options')).data.warehouses.length, 3);
+  writes.length = 0;
+  await ops.inventoryWrite(admin, body('adjust', ids.marketing, { quantity: 1 }));
+  assert.ok(writes.some((w) => w.includes('UPDATE stock_balances')), 'full adjusts marketing');
+  await rejected(
+    ops.inventoryWrite(admin, body('transfer', ids.main, { targetWarehouseId: ids.main, quantity: 1 })),
+    'คลังปลายทางต้องต่างจากต้นทาง',
+    'full transfer keeps its own rules',
+  );
+
+  // Product and warehouse APIs.
+  const MARKETING = { id: ids.marketing, code: 'MARKETING', name: 'N-MARKETING' };
+  const all = [{ id: ids.main, code: 'MAIN', name: 'คลังหลัก' }, MARKETING];
+  const found = async () => ({});
+  const where = [];
+  const masterDb = {
+    productCategory: { findMany: async () => [], findUnique: found },
+    dosageForm: { findMany: async () => [], findUnique: found },
+    drug: { findMany: async () => [], findUnique: found },
+    warehouse: {
+      findMany: async (args) => {
+        where.push(args?.where);
+        return all;
+      },
+      count: async () => 1,
+      findUnique: async () => MARKETING,
+    },
+    $queryRaw: async () => [],
+  };
+  masterDb.$transaction = (fn) => fn(masterDb);
+  const masterApp = appLoader({
+    '@/server/db/prisma': {
+      getPrismaClient: () => masterDb,
+      readWithConnectionRetry: (fn) => fn(masterDb),
+    },
+  });
+  const products = masterApp('src/server/products/service.ts');
+  const listRoute = masterApp('src/app/api/warehouses/route.ts');
+  const oneRoute = masterApp('src/app/api/warehouses/[id]/route.ts');
+  const getOne = () =>
+    oneRoute.GET(new Request('http://localhost'), {
+      params: Promise.resolve({ id: ids.marketing }),
+    });
+  const product = {
+    name: 'p',
+    categoryId: ids.other,
+    dosageFormId: ids.other,
+    drugId: ids.other,
+    defaultWarehouseId: ids.marketing,
+    unit: 'u',
+    salePrice: '1.00',
+    status: 'ACTIVE',
+  };
+  setScope('book');
+  assert.deepEqual(
+    json((await products.productMasters()).warehouses.map((w) => w.code)),
+    ['MAIN'],
+  );
+  await rejected(products.createProduct(product, admin.id), WAREHOUSE, 'createProduct');
+  where.length = 0;
+  const listed = await (await listRoute.GET(new Request('http://localhost/api/warehouses'))).json();
+  assert.equal(where[0].code, 'MAIN');
+  assert.ok(listed.data.every((w) => w.name === 'คลังสินค้า'));
+  assert.equal((await getOne()).status, 404);
+  setScope(undefined);
+  assert.equal((await products.productMasters()).warehouses.length, 2);
+  where.length = 0;
+  await listRoute.GET(new Request('http://localhost/api/warehouses'));
+  assert.equal(where[0].code, undefined);
+  assert.equal((await getOne()).status, 200);
+
+  oneWarehouseScreens(ids);
+}
+
+// TASK-318: what each screen renders once its data arrived, in both modes.
+function oneWarehouseScreens(ids) {
+  const thenable = (value) => {
+    const chain = {
+      then(ok) {
+        ok(value);
+        return chain;
+      },
+      catch: () => chain,
+      finally(done) {
+        done();
+        return chain;
+      },
+    };
+    return chain;
+  };
+  const silent = { then: () => silent, catch: () => silent, finally: () => silent };
+  const lot = (balances) => ({
+    id: ids.lot,
+    receiptCode: 'GR-1',
+    productCode: 'P1',
+    productName: 'T-product',
+    unit: 'box',
+    createdAt: new Date().toISOString(),
+    manufacturedOn: '2026-01-01',
+    expiresOn: '2099-01-01',
+    receivedQuantity: 10,
+    quantity: 4,
+    balances,
+  });
+  const MAIN_BALANCE = {
+    id: 'b1',
+    warehouseId: ids.main,
+    warehouseCode: 'MAIN',
+    warehouseName: 'N-MAIN',
+    quantity: 4,
+    unit: 'box',
+  };
+  function render(file, props, { get, append, open, search = '' } = {}) {
+    const run = new Set();
+    let first = true;
+    const app = appLoader(
+      {
+        react: {
+          ...React,
+          useEffect(fn, deps) {
+            const key = fn.toString() + JSON.stringify(deps);
+            if (!run.has(key)) {
+              run.add(key);
+              fn();
+            }
+          },
+          // open: the first state of the lot list is "is it expanded".
+          useState: (init) => {
+            const value = open && first && init === false ? true : init;
+            first = false;
+            return React.useState(value);
+          },
+        },
+        'next/navigation': {
+          useRouter: () => ({ push() {}, refresh() {} }),
+          useParams: () => ({ id: ids.lot }),
+          notFound() {
+            throw Error('notFound');
+          },
+        },
+        '@/service/http': {
+          Get: (url) => {
+            const value = get?.(url);
+            return value === undefined ? silent : thenable(value);
+          },
+          Post: () => silent,
+          HttpError: class extends Error {},
+        },
+        '@/components/ui/route-data': {
+          useRouteData: () => ({ isAdmin: true, actorId: 'a' }),
+        },
+      },
+      false,
+      { setTimeout: (fn) => (fn(), 0), clearTimeout() {}, window: { location: { search } } },
+      append,
+    );
+    const page = app(file);
+    return renderToStaticMarkup(React.createElement(append ? page.__tested : page.default, props));
+  }
+  const headers = (html) => [...html.matchAll(/<th[^>]*>(.*?)<\/th>/g)].map((m) => m[1].replace(/<[^>]+>/g, ''));
+  const WAREHOUSE_HEADERS = ['คลัง', 'คลังหลัก', 'คลังการตลาด', 'คลังรอทำลาย', 'คงเหลือแยกคลัง'];
+
+  for (const scope of ['book', undefined]) {
+    setScope(scope);
+    const book = scope === 'book';
+    // Inventory reports: the CSV uses the same columns as the table.
+    for (const view of ['summary', 'movements', 'expiry', 'low-stock']) {
+      const html = render('src/components/reports/inventory-report.tsx', { view });
+      const shown = headers(html).filter((h) => WAREHOUSE_HEADERS.includes(h));
+      assert.equal(shown.length === 0, book, `${scope} report ${view} columns ${shown}`);
+      assert.equal(
+        html.includes('คลังการตลาด'),
+        !book,
+        `${scope} report ${view} warehouse filter or column`,
+      );
+    }
+    // Receive form: no warehouse field.
+    const form = render('src/app/products/stock/create/page.tsx', {}, {
+      get: () => ({
+        data: {
+          products: [],
+          warehouses: [{ id: ids.main, code: 'MAIN', name: 'คลังสินค้า' }],
+          openLines: [],
+          actor: {},
+          nextReceiptCode: 'GR-2569-00001',
+        },
+      }),
+    });
+    assert.ok(form.includes('จำนวนรับเข้า'), scope + ' receive form rendered');
+    assert.equal(form.includes('คลังปลายทาง'), !book, scope + ' receive warehouse field');
+    // Receive form: no purchase order field, and a purchase order in the URL is not applied,
+    // so no purchaseOrderLineId is sent (the field's value stays empty).
+    const line = {
+      id: ids.other,
+      purchaseOrderCode: 'PO-T',
+      productId: ids.product,
+      productName: 'T-ordered-product',
+      unit: 'box',
+      quantity: 10,
+      received: 3,
+      remaining: 7,
+      unitCost: '5.00',
+      discount: '0',
+    };
+    const fromOrder = render(
+      'src/app/products/stock/create/page.tsx',
+      {},
+      {
+        search: '?purchaseOrderLineId=' + ids.other,
+        get: () => ({
+          data: {
+            products: [{ id: ids.product, code: 'P1', name: 'T-ordered-product', unit: 'box' }],
+            warehouses: [{ id: ids.main, code: 'MAIN', name: 'คลังสินค้า' }],
+            openLines: [line],
+            actor: {},
+            nextReceiptCode: 'GR-2569-00001',
+          },
+        }),
+      },
+    );
+    assert.equal(fromOrder.includes('ใบสั่งซื้อ'), !book, scope + ' purchase order field');
+    assert.equal(fromOrder.includes('PO-T'), !book, scope + ' purchase order choices');
+    // Full system fills the quantity still to receive (7) and its cost (35.00) from the order.
+    for (const filled of ['value="7"', 'value="35.00"'])
+      assert.equal(fromOrder.includes(filled), !book, `${scope} order prefill ${filled}`);
+    // Receipt detail: no split per warehouse.
+    const receipt = render('src/app/products/stock/receipts/[id]/page.tsx', {}, {
+      get: () => ({ data: [lot([MAIN_BALANCE])], capabilities: { canCorrectReceipt: true } }),
+    });
+    assert.ok(receipt.includes('ข้อมูลสินค้าที่เติม'), scope + ' receipt rendered');
+    assert.equal(receipt.includes('คงเหลือแยกคลัง'), !book, scope + ' receipt split');
+    assert.ok(!receipt.includes('ใบสั่งซื้อ'), scope + ' receipt has no purchase order field');
+    assert.ok(!receipt.includes('อยู่นอกคลังสินค้า'));
+    // Product lots: no warehouse tabs or column.
+    const lots = render(
+      'src/app/products/[id]/page.tsx',
+      { productId: ids.product, currentOnly: true },
+      {
+        get: () => ({ data: [lot([MAIN_BALANCE])], pagination: { total: 1 } }),
+        append: '\nexport const __tested = LotHistory;',
+      },
+    );
+    assert.ok(lots.includes('GR-1'), scope + ' lots rendered');
+    for (const text of ['ล็อตคงเหลือแยกคลัง', 'คงเหลือแยกคลัง', 'คลังการตลาด', 'N-MAIN: 4'])
+      assert.equal(lots.includes(text), !book, `${scope} lots ${text}`);
+    const history = render(
+      'src/app/products/[id]/page.tsx',
+      { productId: ids.product },
+      {
+        get: () => ({ data: [lot([MAIN_BALANCE])], pagination: { total: 1 } }),
+        append: '\nexport const __tested = LotHistory;',
+        open: true,
+      },
+    );
+    assert.ok(history.includes('GR-1'), scope + ' history rendered');
+    assert.equal(headers(history).includes('สถานะ'), !book, scope + ' destroyed column');
+    // A lot whose receipt page is hidden keeps its code but has no link.
+    const unlinked = render(
+      'src/app/products/[id]/page.tsx',
+      { productId: ids.product, currentOnly: true },
+      {
+        get: () => ({
+          data: [{ ...lot([MAIN_BALANCE]), receiptHidden: true }],
+          pagination: { total: 1 },
+        }),
+        append: '\nexport const __tested = LotHistory;',
+      },
+    );
+    assert.ok(unlinked.includes('GR-1'), scope + ' hidden receipt keeps its code');
+    assert.ok(!unlinked.includes('/products/stock/receipts/'), scope + ' hidden receipt link');
+    assert.ok(lots.includes('/products/stock/receipts/'), scope + ' receipt link');
+  }
 }
 
 const visibleMatrix = () =>
@@ -449,7 +961,10 @@ try {
     for (const page of activityPages) assert.ok(!hiddenByScope(page), `${role} activity ${page}`);
     assert.ok(hrefs.includes('/orders'), role + ' dashboard rendered');
     for (const href of hrefs) assert.ok(!hiddenByScope(href), `${role} dashboard links ${href}`);
+    assert.ok(!/คลังหลัก|คลังการตลาด|คลังรอทำลาย|ทุกคลัง/.test(html), role + ' warehouse split');
+    assert.ok(!/<th[^>]*>(?:<[^>]+>)*คลัง</.test(html), role + ' warehouse column');
     if (role === 'ADMIN') {
+      assert.ok(html.includes('คลังสินค้า'), 'the only warehouse card');
       assert.deepEqual(requested, ['summary', 'sales', 'stock', 'customers', 'products', 'system']);
       assert.ok(!requested.includes('finance'));
     } else assert.deepEqual(requested, []);
@@ -478,6 +993,8 @@ try {
   assert.ok(fullBoards.ADMIN.requested.includes('finance'));
   assert.ok(fullBoards.ADMIN.data.finance);
   assert.ok(fullBoards.ADMIN.html.includes('ของแถมที่ให้'), 'full admin keeps the gift card');
+  assert.ok(fullBoards.ADMIN.html.includes('ทุกคลัง'), 'full admin keeps the all-warehouse hint');
+  assert.ok(/<th[^>]*>(?:<[^>]+>)*คลัง</.test(fullBoards.ADMIN.html), 'full warehouse column');
   assert.ok(fullBoards.ADMIN.html.includes('โปรโมชันใช้งาน'), 'full admin keeps promotion card');
   for (const role of ['SALES', 'SUPERVISOR', 'MANAGER']) {
     const { status, calls } = await beginCustomerRequest(role);
@@ -589,8 +1106,11 @@ try {
   }
   setScope(undefined);
 
+  // ---- TASK-318: the book has one warehouse, MAIN, called "คลังสินค้า".
+  await oneWarehouse();
+
   console.log(
-    `PASS: book scope hides ${outside.length} menu pages and ${BOOK_HIDDEN_APIS.length} APIs (promotions included); dashboards of ${ROLES.length} roles link only inside the book; only Admin starts customer requests; unset scope unchanged (offline)`,
+    `PASS: book scope hides ${outside.length} menu pages and ${BOOK_HIDDEN_APIS.length} APIs (promotions included); one warehouse (MAIN) on screens, reads and writes; dashboards of ${ROLES.length} roles link only inside the book; only Admin starts customer requests; unset scope unchanged (offline)`,
   );
 } finally {
   setScope(original);

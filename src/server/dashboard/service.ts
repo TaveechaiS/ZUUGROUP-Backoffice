@@ -11,6 +11,7 @@ import { uninvoiced } from './admin';
 import type { Dashboard, DashboardExpiringLot, DashboardTask } from '@/types/api/reports';
 import { dashboardSections } from './sections';
 import { hiddenByScope } from '@/config/project-scope';
+import { mainOnly } from '@/server/operations/book-warehouse';
 
 const QUOTE_PENDING = 'รออนุมัติ';
 const QUOTE_EXPIRY_DAYS = 7;
@@ -93,15 +94,15 @@ export async function dashboardData(actor: Actor): Promise<Dashboard> {
         let inventory: Dashboard['inventory'] = null;
         if (sections.inventory) {
           const expiring = await tx.$queryRaw<DashboardExpiringLot[]>(
-            Prisma.sql`SELECT l.id,p.name AS "productName",l.lot_number AS "lotNumber",l.expires_on::text AS "expiresOn",(l.expires_on-${today}::date)::int AS "daysLeft",sum(b.quantity)::int AS quantity FROM stock_balances b JOIN product_lots l ON l.id=b.lot_id JOIN products p ON p.id=l.product_id WHERE b.quantity>0 AND l.expires_on<=${addDays(today, EXPIRY_DAYS)}::date GROUP BY l.id,p.name ORDER BY l.expires_on,p.name,l.id LIMIT 5`,
+            Prisma.sql`SELECT l.id,p.name AS "productName",l.lot_number AS "lotNumber",l.expires_on::text AS "expiresOn",(l.expires_on-${today}::date)::int AS "daysLeft",sum(b.quantity)::int AS quantity FROM stock_balances b JOIN product_lots l ON l.id=b.lot_id JOIN products p ON p.id=l.product_id WHERE b.quantity>0 ${mainOnly(Prisma.sql`b.warehouse_id`)} AND l.expires_on<=${addDays(today, EXPIRY_DAYS)}::date GROUP BY l.id,p.name ORDER BY l.expires_on,p.name,l.id LIMIT 5`,
           );
           const lowStock = await tx.$queryRaw<
             { id: string; code: string; name: string; unit: string; main: number }[]
           >(
-            Prisma.sql`SELECT p.id,p.code,p.name,p.unit,st.main FROM products p ${stockByProduct} WHERE p.deleted_at IS NULL AND p.status='ACTIVE' AND st.main<=${LOW_STOCK} ORDER BY st.main,p.code,p.id LIMIT 5`,
+            Prisma.sql`SELECT p.id,p.code,p.name,p.unit,st.main FROM products p ${stockByProduct()} WHERE p.deleted_at IS NULL AND p.status='ACTIVE' AND st.main<=${LOW_STOCK} ORDER BY st.main,p.code,p.id LIMIT 5`,
           );
           const [counts] = await tx.$queryRaw<{ expiring: number; lowStock: number }[]>(
-            Prisma.sql`SELECT (SELECT count(DISTINCT b.lot_id)::int FROM stock_balances b JOIN product_lots l ON l.id=b.lot_id WHERE b.quantity>0 AND l.expires_on<=${addDays(today, EXPIRY_DAYS)}::date) AS expiring,(SELECT count(*)::int FROM products p ${stockByProduct} WHERE p.deleted_at IS NULL AND p.status='ACTIVE' AND st.main<=${LOW_STOCK}) AS "lowStock"`,
+            Prisma.sql`SELECT (SELECT count(DISTINCT b.lot_id)::int FROM stock_balances b JOIN product_lots l ON l.id=b.lot_id WHERE b.quantity>0 ${mainOnly(Prisma.sql`b.warehouse_id`)} AND l.expires_on<=${addDays(today, EXPIRY_DAYS)}::date) AS expiring,(SELECT count(*)::int FROM products p ${stockByProduct()} WHERE p.deleted_at IS NULL AND p.status='ACTIVE' AND st.main<=${LOW_STOCK}) AS "lowStock"`,
           );
           inventory = {
             expiring,

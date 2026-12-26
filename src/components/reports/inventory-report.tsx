@@ -8,6 +8,7 @@ import ReportTable, {
   type ReportFilter,
 } from '@/components/reports/report-table';
 import { dateOnly, dateTime, money } from '@/components/sales/document-ui';
+import { isBookScope } from '@/config/project-scope';
 
 type Row = Record<string, unknown>;
 const warehouses: ReportFilter = {
@@ -32,18 +33,33 @@ const product = (r: Row) => (
 );
 const lot = (r: Row) => (
   <>
-    <Link
-      href={'/products/stock/receipts/' + String(r.lotId)}
-      className="whitespace-nowrap text-[#1a58a7] hover:underline"
-    >
-      {String(r.receiptCode)}
-    </Link>
+    {r.lotId ? (
+      <Link
+        href={'/products/stock/receipts/' + String(r.lotId)}
+        className="whitespace-nowrap text-[#1a58a7] hover:underline"
+      >
+        {String(r.receiptCode)}
+      </Link>
+    ) : (
+      <span className="whitespace-nowrap">{String(r.receiptCode)}</span>
+    )}
     <p className="mt-1 text-xs text-[#718096]">ล็อต {String(r.lotNumber)}</p>
   </>
 );
 const units = (key: string) => (r: Row) => `${count(r[key])} ${String(r.unit ?? '')}`;
 const daysLabel = (days: number) =>
   days > 0 ? `เหลือ ${days} วัน` : days === 0 ? 'หมดอายุวันนี้' : `หมดอายุแล้ว ${-days} วัน`;
+
+type View = {
+  title: string;
+  searchPlaceholder: string;
+  emptyTitle: string;
+  ranged?: boolean;
+  filters?: ReportFilter[];
+  columns: ReportColumn[];
+};
+// PROJECT_SCOPE=book (TASK-318): one warehouse, so no warehouse filter or column (screen and CSV).
+const WAREHOUSE_LABELS = ['คลัง', 'คลังหลัก', 'คลังการตลาด', 'คลังรอทำลาย'];
 
 const views = {
   summary: {
@@ -175,18 +191,22 @@ const views = {
       { key: 'status', label: 'สถานะ', render: (r) => <StatusBadge value={String(r.status)} /> },
     ],
   },
-} satisfies Record<
-  string,
-  {
-    title: string;
-    searchPlaceholder: string;
-    emptyTitle: string;
-    ranged?: boolean;
-    filters?: ReportFilter[];
-    columns: ReportColumn[];
-  }
->;
+} satisfies Record<string, View>;
 
 export default function InventoryReport({ view }: { view: keyof typeof views }) {
-  return <ReportTable key={view} endpoint={'/api/reports/inventory/' + view} {...views[view]} />;
+  const config: View = views[view];
+  const book = isBookScope();
+  return (
+    <ReportTable
+      key={view}
+      endpoint={'/api/reports/inventory/' + view}
+      {...config}
+      filters={book ? config.filters?.filter((filter) => filter !== warehouses) : config.filters}
+      columns={
+        book
+          ? config.columns.filter((column) => !WAREHOUSE_LABELS.includes(column.label))
+          : config.columns
+      }
+    />
+  );
 }

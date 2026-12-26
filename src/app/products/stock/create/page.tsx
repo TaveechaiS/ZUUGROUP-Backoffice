@@ -11,6 +11,7 @@ import ListRequestState from '@/components/ui/list-request-state';
 import SuccessAlertComponent from '@/components/ui/success-alert-component';
 import ConfirmationDialog from '@/components/ui/confirmation-dialog';
 import { inputClass, primaryButtonClass, secondaryButtonClass } from '@/components/ui/form-classes';
+import { isBookScope } from '@/config/project-scope';
 
 const initial = {
   purchaseOrderLineId: '',
@@ -48,6 +49,9 @@ const sections = [
 
 export default function Page() {
   const router = useRouter();
+  // PROJECT_SCOPE=book (TASK-318): no warehouse field (the MAIN id set on load is sent)
+  // and no purchase order field (the value stays empty, so it is not sent).
+  const book = isBookScope();
   const [options, setOptions] = useState<ReceiveOptions | null>(null);
   const [values, setValues] = useState(initial);
   const [open, setOpen] = useState<string[]>(['ข้อมูลการรับเข้า', 'ข้อมูลล็อตสินค้า']);
@@ -77,9 +81,9 @@ export default function Page() {
             initialized.current = true;
             const query = new URLSearchParams(window.location.search);
             const requested = query.get('productId');
-            const line = data.openLines.find(
-              (item) => item.id === query.get('purchaseOrderLineId'),
-            );
+            const line = isBookScope()
+              ? undefined
+              : data.openLines.find((item) => item.id === query.get('purchaseOrderLineId'));
             setValues((current) => ({
               ...current,
               code: current.code || data.nextReceiptCode || '',
@@ -148,7 +152,13 @@ export default function Page() {
     }
     setError('');
     if (!product || !options?.warehouses.some((item) => item.id === values.warehouseId)) {
-      setError('กรุณาเลือกสินค้าและคลังปลายทาง');
+      setError(
+        !book
+          ? 'กรุณาเลือกสินค้าและคลังปลายทาง'
+          : product
+            ? 'ไม่พบคลังสินค้า'
+            : 'กรุณาเลือกสินค้า',
+      );
       return;
     }
     const sequence = idParts?.[3] ?? '';
@@ -272,6 +282,8 @@ export default function Page() {
                   </summary>
                   <div className="mt-4 flex flex-wrap gap-x-8 gap-y-5">
                     {section.fields.map(([key, label]) => {
+                      if (book && (key === 'warehouseId' || key === 'purchaseOrderLineId'))
+                        return null;
                       const required = !['unitCost', 'notes', 'purchaseOrderLineId'].includes(key);
                       const isDate = key === 'manufacturedOn' || key === 'expiresOn';
                       return (
@@ -455,8 +467,10 @@ export default function Page() {
           values.quantity +
           ' ' +
           (product?.unit ?? '') +
-          ' เข้าคลัง ' +
-          (options?.warehouses.find((item) => item.id === values.warehouseId)?.name ?? '') +
+          (book
+            ? ' เข้าคลังสินค้า'
+            : ' เข้าคลัง ' +
+              (options?.warehouses.find((item) => item.id === values.warehouseId)?.name ?? '')) +
           ' เมื่อยืนยันจะเพิ่มยอดสต็อกจริง'
         }
         variant="primary"

@@ -1,6 +1,7 @@
 import { resourceQuery } from '@/server/validation/resource-api';
 import { warehouseQuery } from '@/server/validation/warehouses';
 import { readWithConnectionRetry } from '@/server/db/prisma';
+import { BOOK_WAREHOUSE_CODE, BOOK_WAREHOUSE_NAME, isBookScope } from '@/config/project-scope';
 export const dynamic = 'force-dynamic';
 export async function GET(request: Request) {
   let withOptions = false;
@@ -17,14 +18,19 @@ export async function GET(request: Request) {
   if (!query) return Response.json({ error: { message: 'Params ไม่ถูกต้อง' } }, { status: 400 });
   const { offset, limit, search } = query;
   try {
-    const where = search
-      ? {
-          OR: [
-            { code: { contains: search, mode: 'insensitive' as const } },
-            { name: { contains: search, mode: 'insensitive' as const } },
-          ],
-        }
-      : {};
+    // PROJECT_SCOPE=book (TASK-318): MAIN is the only warehouse.
+    const book = isBookScope();
+    const where = {
+      ...(book ? { code: BOOK_WAREHOUSE_CODE } : {}),
+      ...(search
+        ? {
+            OR: [
+              { code: { contains: search, mode: 'insensitive' as const } },
+              { name: { contains: search, mode: 'insensitive' as const } },
+            ],
+          }
+        : {}),
+    };
     const result = await readWithConnectionRetry(async (db) => {
       const [data, total] = await Promise.all([
         db.warehouse.findMany({
@@ -36,7 +42,10 @@ export async function GET(request: Request) {
         }),
         db.warehouse.count({ where }),
       ]);
-      return { data, pagination: { offset, limit, total, hasMore: offset + data.length < total } };
+      return {
+        data: book ? data.map((row) => ({ ...row, name: BOOK_WAREHOUSE_NAME })) : data,
+        pagination: { offset, limit, total, hasMore: offset + data.length < total },
+      };
     });
     return Response.json(
       { ...result, ...(withOptions ? { options: result } : {}) },

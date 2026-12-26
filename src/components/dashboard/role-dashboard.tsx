@@ -7,6 +7,7 @@ import LoadingComponent from '@/components/ui/loading-component';
 import NotFoundComponent from '@/components/ui/not-found-component';
 import StatusBadge from '@/components/ui/status-badge';
 import { dateTime, money } from '@/components/sales/document-ui';
+import { mainWarehouseName } from '@/config/project-scope';
 import {
   AgingChart,
   Card,
@@ -325,7 +326,7 @@ export default function RoleDashboard() {
                         {product.name}
                       </p>
                       <p className="m-0 mt-0.5 text-xs text-[#718096]">
-                        {product.code} · คลังหลัก {product.main.toLocaleString('th-TH')}{' '}
+                        {product.code} · {mainWarehouseName()} {product.main.toLocaleString('th-TH')}{' '}
                         {product.unit}
                       </p>
                     </div>
@@ -336,7 +337,7 @@ export default function RoleDashboard() {
             ) : (
               <NotFoundComponent
                 title="ไม่มีสินค้าใกล้หมด"
-                description={`สินค้าทุกตัวในคลังหลักมีมากกว่า ${inventory.lowStockLevel} หน่วย`}
+                description={`สินค้าทุกตัวใน${mainWarehouseName()}มีมากกว่า ${inventory.lowStockLevel} หน่วย`}
                 onRefresh={reload}
               />
             )}

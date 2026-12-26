@@ -1,3 +1,5 @@
+import { mainWarehouseName } from './project-scope';
+
 export type AdminPage = {
   href: string;
   label: string;
@@ -115,10 +117,15 @@ export const ADMIN_PAGES: AdminPage[] = [
   },
   {
     href: '/products/stock/main',
-    label: 'คลังหลัก',
+    // PROJECT_SCOPE=book (TASK-318) calls the only warehouse "คลังสินค้า".
+    get label() {
+      return mainWarehouseName();
+    },
     section: 'จัดการข้อมูล',
     icon: 'products',
-    description: 'สินค้าและล็อตในคลังหลัก',
+    get description() {
+      return 'สินค้าและล็อตใน' + mainWarehouseName();
+    },
     secondaryOnly: true,
     parentHref: '/products',
   },

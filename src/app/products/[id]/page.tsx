@@ -14,6 +14,7 @@ import {
   PRODUCT_IMAGE_TYPES,
 } from '@/config/products';
 import type { ProductView } from '@/types/api/products';
+import { isBookScope } from '@/config/project-scope';
 import type { ProductOption } from '@/types/api/product-options';
 import type { Pagination } from '@/types/api';
 import type { LotRow, PageData } from '@/types/api/operations';
@@ -1050,6 +1051,8 @@ function LotHistory({
   const [destroyBusy, setDestroyBusy] = useState(false);
   const [destroyError, setDestroyError] = useState('');
   const [destroySuccess, setDestroySuccess] = useState(false);
+  // PROJECT_SCOPE=book (TASK-318): one warehouse, so no warehouse tabs, split or destroy.
+  const book = isBookScope();
   const disposalView = currentOnly && warehouseCode === 'DISPOSAL';
   async function destroyLot() {
     if (!isAdmin || !destroyTarget || destroyBusy) return;
@@ -1105,7 +1108,7 @@ function LotHistory({
     }
   }
   useEffect(() => {
-    if (!currentOnly) return;
+    if (!currentOnly || isBookScope()) return;
     const code = new URLSearchParams(window.location.search).get('warehouse') ?? '';
     const timer = setTimeout(() => {
       if (['MAIN', 'MARKETING', 'DISPOSAL'].includes(code)) {
@@ -1200,7 +1203,7 @@ function LotHistory({
       </summary>
       {open && (
         <div className="mt-4 space-y-4">
-          {currentOnly && (
+          {currentOnly && !book && (
             <div
               role="tablist"
               aria-label="ล็อตคงเหลือแยกคลัง"
@@ -1255,9 +1258,9 @@ function LotHistory({
                     'expiresOn',
                     'receivedQuantity',
                     'quantity',
-                    'warehouseName',
+                    ...(book ? [] : ['warehouseName']),
                     ...(showsCost ? ['totalCost', 'unitCost'] : []),
-                    ...(disposalView ? [null] : !currentOnly ? ['disposalDestroyed'] : []),
+                    ...(disposalView ? [null] : !currentOnly && !book ? ['disposalDestroyed'] : []),
                   ]}
                   className="w-full whitespace-nowrap text-left text-sm"
                 >
@@ -1271,9 +1274,9 @@ function LotHistory({
                         'เหลือก่อนหมดอายุ',
                         'จำนวนรับเข้า',
                         'คงเหลือ',
-                        'คงเหลือแยกคลัง',
+                        ...(book ? [] : ['คงเหลือแยกคลัง']),
                         ...(showsCost ? ['ต้นทุนรวมล็อต', 'ต้นทุนต่อชิ้น'] : []),
-                        ...(disposalView ? ['จัดการ'] : !currentOnly ? ['สถานะ'] : []),
+                        ...(disposalView ? ['จัดการ'] : !currentOnly && !book ? ['สถานะ'] : []),
                       ].map((label) => (
                         <th key={label} scope="col" className="px-4 py-3 poppins-semibold">
                           {label}
@@ -1299,12 +1302,16 @@ function LotHistory({
                       return (
                         <tr key={lot.id} className="border-t border-[#d9e3ee]">
                           <td className="px-4 py-3">
-                            <Link
-                              href={'/products/stock/receipts/' + encodeURIComponent(lot.id)}
-                              className="text-[#1a58a7] hover:underline"
-                            >
-                              {lot.receiptCode}
-                            </Link>
+                            {lot.receiptHidden ? (
+                              lot.receiptCode
+                            ) : (
+                              <Link
+                                href={'/products/stock/receipts/' + encodeURIComponent(lot.id)}
+                                className="text-[#1a58a7] hover:underline"
+                              >
+                                {lot.receiptCode}
+                              </Link>
+                            )}
                           </td>
                           <td className="px-4 py-3">{dateTime(lot.createdAt)}</td>
                           <td className="px-4 py-3">{dateOnly(lot.manufacturedOn)}</td>
@@ -1320,18 +1327,20 @@ function LotHistory({
                           <td className="px-4 py-3">
                             {quantity} {lot.unit}
                           </td>
-                          <td className="px-4 py-3">
-                            {balances
-                              .map(
-                                (balance) =>
-                                  balance.warehouseName +
-                                  ': ' +
-                                  balance.quantity +
-                                  ' ' +
-                                  balance.unit,
-                              )
-                              .join(' / ')}
-                          </td>
+                          {!book && (
+                            <td className="px-4 py-3">
+                              {balances
+                                .map(
+                                  (balance) =>
+                                    balance.warehouseName +
+                                    ': ' +
+                                    balance.quantity +
+                                    ' ' +
+                                    balance.unit,
+                                )
+                                .join(' / ')}
+                            </td>
+                          )}
                           {showsCost && (
                             <td className="px-4 py-3">
                               {lot.totalCost !== undefined ? money(lot.totalCost) : '—'}
@@ -1342,7 +1351,7 @@ function LotHistory({
                               {lot.unitCost !== undefined ? money(lot.unitCost) : '—'}
                             </td>
                           )}
-                          {(disposalView || !currentOnly) && (
+                          {(disposalView || (!currentOnly && !book)) && (
                             <td className="px-4 py-3">
                               {lot.balances.some(
                                 (balance) =>
@@ -1378,9 +1387,11 @@ function LotHistory({
                 {!rows.length && (
                   <NotFoundComponent
                     title={
-                      currentOnly
-                        ? 'ไม่มีล็อตสินค้าคงเหลือในคลังที่เลือก'
-                        : 'ยังไม่มีประวัติล็อตสินค้า'
+                      !currentOnly
+                        ? 'ยังไม่มีประวัติล็อตสินค้า'
+                        : book
+                          ? 'ไม่มีล็อตสินค้าคงเหลือ'
+                          : 'ไม่มีล็อตสินค้าคงเหลือในคลังที่เลือก'
                     }
                   />
                 )}

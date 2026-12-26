@@ -52,7 +52,8 @@ export type StockRow = {
   totalCost?: string;
   unitCost?: string;
 };
-export type LotRow = StockRow & { balances: StockRow[] };
+// receiptHidden: PROJECT_SCOPE=book, the receipt page of this lot does not exist.
+export type LotRow = StockRow & { balances: StockRow[]; receiptHidden?: boolean };
 export type StockProductRow = {
   id: string;
   code: string;

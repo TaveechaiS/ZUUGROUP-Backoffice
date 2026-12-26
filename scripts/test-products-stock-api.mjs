@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import ts from 'typescript';
 import crypto from 'node:crypto';
+import * as projectScope from '../src/config/project-scope.ts';
 
 const id = '11111111-1111-4111-8111-111111111111';
 const optionRows = Array.from({ length: 15 }, (_, n) => ({
@@ -97,6 +98,7 @@ function load(file) {
     console,
     require(name) {
       if (name === 'server-only') return {};
+      if (name === '@/config/project-scope') return projectScope;
       if (name === 'node:crypto') return crypto;
       if (name === '@/generated/prisma/client') return { Prisma };
       if (name === '@/server/db/prisma') return { getPrismaClient: () => db };
@@ -222,6 +224,12 @@ for (const roleId of ['ADMIN', 'SALES', 'ACCOUNTING_CFO'])
     );
   });
 await test('Marketing compact projection returns minimum days, no lot array or metadata', async () => {
+  // TASK-318: the marketing warehouse does not exist in PROJECT_SCOPE=book.
+  if (projectScope.isBookScope())
+    return assert.rejects(
+      inventory.inventoryRead(admin, new URLSearchParams('view=products&warehouseCode=MARKETING')),
+      (error) => error.status === 400,
+    );
   const r = await inventory.inventoryRead(
     admin,
     new URLSearchParams('view=products&warehouseCode=MARKETING&projection=summary&metadata=false'),

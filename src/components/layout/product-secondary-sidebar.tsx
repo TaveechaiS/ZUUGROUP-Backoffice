@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ADMIN_PAGES } from '@/config/navigation';
+import { hiddenByScope } from '@/config/project-scope';
 import SecondarySidebarFrame from '@/components/layout/secondary-sidebar-frame';
 
 export default function ProductSecondarySidebar({ roleId }: { roleId: string }) {
@@ -10,7 +11,10 @@ export default function ProductSecondarySidebar({ roleId }: { roleId: string }) 
   const pages = [
     { href: '/products', label: 'สินค้าทั้งหมด' },
     ...ADMIN_PAGES.filter(
-      (p) => p.parentHref === '/products' && (p.href !== '/products/create' || roleId === 'ADMIN'),
+      (p) =>
+        p.parentHref === '/products' &&
+        !hiddenByScope(p.href) &&
+        (p.href !== '/products/create' || roleId === 'ADMIN'),
     ),
   ];
   return (

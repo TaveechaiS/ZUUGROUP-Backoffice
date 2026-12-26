@@ -18,6 +18,9 @@ export const BOOK_HIDDEN_PAGES = [
   '/reports/finance',
   '/customers/requests',
   '/customers/dashboard',
+  // TASK-318: the book has one warehouse (MAIN); the other two do not exist.
+  '/products/stock/marketing',
+  '/products/stock/disposal',
 ];
 
 /** APIs outside the book: answered with 404. */
@@ -39,6 +42,19 @@ export const BOOK_HIDDEN_APIS = [
 export const BOOK_PROMOTION_UNSUPPORTED = 'โหมดนี้ไม่รองรับโปรโมชัน';
 /** Said when a promotion-bound document is edited or converted in book scope (409). */
 export const BOOK_PROMOTION_DOCUMENT = 'เอกสารนี้ใช้โปรโมชัน แก้ไขได้ในโหมดปกติเท่านั้น';
+
+/** TASK-318: the only warehouse of the book; the database keeps the other two. */
+export const BOOK_WAREHOUSE_CODE = 'MAIN';
+export const BOOK_WAREHOUSE_NAME = 'คลังสินค้า';
+/** What the screens call the MAIN warehouse. */
+export function mainWarehouseName() {
+  return isBookScope() ? BOOK_WAREHOUSE_NAME : 'คลังหลัก';
+}
+/** Said when another warehouse is sent in book scope (400). */
+export const BOOK_WAREHOUSE_UNSUPPORTED = 'โหมดนี้ใช้ได้เฉพาะคลังสินค้า';
+/** Inventory commands that only make sense with more than one warehouse. */
+export const BOOK_HIDDEN_COMMANDS = ['transfer', 'give', 'destroy'];
+export const BOOK_COMMAND_UNSUPPORTED = 'โหมดนี้ไม่รองรับการโอน แจก/บริจาค หรือทำลายสินค้า';
 
 /** Roles that cannot be given to a user in book scope; existing users keep theirs. */
 export const BOOK_HIDDEN_ROLES = ['ACCOUNTING_CFO'];

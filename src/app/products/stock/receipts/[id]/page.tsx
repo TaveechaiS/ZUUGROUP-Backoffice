@@ -12,6 +12,7 @@ import NotFoundComponent from '@/components/ui/not-found-component';
 import ListRequestState from '@/components/ui/list-request-state';
 import SuccessAlertComponent from '@/components/ui/success-alert-component';
 import { inputClass, primaryButtonClass, secondaryButtonClass } from '@/components/ui/form-classes';
+import { isBookScope } from '@/config/project-scope';
 
 type Draft = {
   quantity: string;
@@ -31,6 +32,8 @@ const editableFields: Record<string, keyof Draft> = {
 
 export default function Page() {
   const { id } = useParams<{ id: string }>();
+  // PROJECT_SCOPE=book (TASK-318): no warehouse choice or split; corrections go to MAIN.
+  const book = isBookScope();
   const [result, setResult] = useState<PageData<LotRow> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -83,6 +86,10 @@ export default function Page() {
   const lot = result?.data.find((item) => item.id === id);
   function beginEdit() {
     if (!lot || !isAdmin) return;
+    if (book && !lot.balances.length) {
+      setSaveError('ล็อตนี้ไม่มียอดในคลังสินค้า แก้ไขได้ในโหมดปกติเท่านั้น');
+      return;
+    }
     const value: Draft = {
       quantity: String(lot.receivedQuantity),
       totalCost: lot.totalCost ?? '',
@@ -140,7 +147,7 @@ export default function Page() {
         !lot.balances.some((balance) => balance.warehouseId === draft.warehouseId) ||
         !draft.reason.trim()
       ) {
-        setSaveError('เลือกคลังที่ปรับผลต่างและกรอกเหตุผลการแก้ไข');
+        setSaveError(book ? 'กรอกเหตุผลการแก้ไข' : 'เลือกคลังที่ปรับผลต่างและกรอกเหตุผลการแก้ไข');
         return;
       }
       body = {
@@ -256,23 +263,27 @@ export default function Page() {
               </dl>
               {editing && draft && (
                 <div className="mt-5 flex flex-wrap gap-5">
-                  <label className="min-w-0 basis-full text-sm poppins-medium md:flex-1">
-                    คลังที่ปรับผลต่าง <span className="text-red-600">*</span>
-                    <select
-                      aria-label="คลังที่ปรับผลต่าง"
-                      value={draft.warehouseId}
-                      disabled={busy || Boolean(pending)}
-                      onChange={(event) => setDraft({ ...draft, warehouseId: event.target.value })}
-                      className={`${inputClass} mt-2`}
-                    >
-                      <option value="">เลือกคลัง</option>
-                      {lot.balances.map((balance) => (
-                        <option key={balance.warehouseId} value={balance.warehouseId}>
-                          {balance.warehouseName}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  {!book && (
+                    <label className="min-w-0 basis-full text-sm poppins-medium md:flex-1">
+                      คลังที่ปรับผลต่าง <span className="text-red-600">*</span>
+                      <select
+                        aria-label="คลังที่ปรับผลต่าง"
+                        value={draft.warehouseId}
+                        disabled={busy || Boolean(pending)}
+                        onChange={(event) =>
+                          setDraft({ ...draft, warehouseId: event.target.value })
+                        }
+                        className={`${inputClass} mt-2`}
+                      >
+                        <option value="">เลือกคลัง</option>
+                        {lot.balances.map((balance) => (
+                          <option key={balance.warehouseId} value={balance.warehouseId}>
+                            {balance.warehouseName}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
                   <label className="min-w-0 basis-full text-sm poppins-medium md:flex-1">
                     เหตุผลการแก้ไข <span className="text-red-600">*</span>
                     <input
@@ -287,6 +298,7 @@ export default function Page() {
                 </div>
               )}
             </div>
+            {!book && (
             <div className="rounded-lg border border-[#d9e3ee] p-4 md:p-6">
               <h3 className="mb-4 text-base poppins-semibold text-[#1a58a7]">คงเหลือแยกคลัง</h3>
               <div className="overflow-x-auto rounded-lg border border-[#e3e9f0]">
@@ -318,6 +330,7 @@ export default function Page() {
                 )}
               </div>
             </div>
+            )}
             {saveError && (
               <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-600">
                 {saveError}

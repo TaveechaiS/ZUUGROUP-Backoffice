@@ -7,7 +7,7 @@ import NotFoundComponent from '@/components/ui/not-found-component';
 import StatusBadge from '@/components/ui/status-badge';
 import DateRangeInput from '@/components/ui/date-range-input';
 import ChevronDown from '@/components/ui/chevron-down';
-import { hiddenByScope } from '@/config/project-scope';
+import { hiddenByScope, isBookScope, mainWarehouseName } from '@/config/project-scope';
 import { bangkokToday, dateOnly, dateTime, money } from '@/components/sales/document-ui';
 import { AgingChart, StatCard, thaiDay } from '@/components/dashboard/dashboard-ui';
 import type {
@@ -835,7 +835,7 @@ export default function AdminDashboard() {
                   <Mini
                     label="มูลค่าคงคลัง (ต้นทุน)"
                     value={money(data.stock.stockValue)}
-                    hint="บาท ทุกคลัง"
+                    hint={isBookScope() ? 'บาท' : 'บาท ทุกคลัง'}
                     href="/reports/inventory"
                   />
                   <Mini
@@ -935,7 +935,15 @@ export default function AdminDashboard() {
                   columns={[
                     { label: 'สินค้า', render: (r) => r.productName },
                     { label: 'ล็อต', render: (r) => r.lotNumber },
-                    { label: 'คลัง', render: (r) => r.warehouseName },
+                    // PROJECT_SCOPE=book (TASK-318): one warehouse, so no warehouse column.
+                    ...(isBookScope()
+                      ? []
+                      : [
+                          {
+                            label: 'คลัง',
+                            render: (r: { warehouseName: string }) => r.warehouseName,
+                          },
+                        ]),
                     {
                       label: 'สถานะ',
                       render: (r) => (
@@ -970,7 +978,7 @@ export default function AdminDashboard() {
                       ),
                     },
                     {
-                      label: 'คลังหลัก',
+                      label: mainWarehouseName(),
                       align: 'right',
                       render: (r) => `${num(r.main)} ${r.unit}`,
                     },

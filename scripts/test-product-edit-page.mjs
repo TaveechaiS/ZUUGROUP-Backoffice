@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import ts from 'typescript';
 import crypto from 'node:crypto';
 import * as productConfig from '../src/config/products.ts';
+import * as projectScope from '../src/config/project-scope.ts';
 let values = [],
   refs = [],
   cursor = 0,
@@ -159,6 +160,7 @@ vm.runInNewContext(
       if (name === '@/service/http') return transport;
       if (name === '@/types/api/product-full') return config;
       if (name === '@/config/products') return productConfig;
+      if (name === '@/config/project-scope') return projectScope;
       if (name === 'next/navigation')
         return { useRouter: () => ({ replace: (url) => replaced.push(url), refresh() {} }) };
       if (name === '@/components/ui/route-data')

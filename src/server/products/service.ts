@@ -23,6 +23,12 @@ import {
 import type { ProductView, ProductsListResponse } from '@/types/api/products';
 import type { ProductDetails } from '@/types/api/product-full';
 export { ProductError, productInput } from '@/server/validation/products';
+import {
+  BOOK_WAREHOUSE_CODE,
+  BOOK_WAREHOUSE_NAME,
+  BOOK_WAREHOUSE_UNSUPPORTED,
+  isBookScope,
+} from '@/config/project-scope';
 type ProductWithRelations = Prisma.ProductGetPayload<{ include: typeof include }>;
 export function productView(product: ProductWithRelations, showCost = false): ProductView {
   const details = product.details
@@ -164,7 +170,17 @@ export async function productMasters() {
     prisma.drug.findMany({ orderBy: { name: 'asc' } }),
     prisma.warehouse.findMany({ orderBy: { code: 'asc' } }),
   ]);
-  return { categories, dosageForms, drugs, warehouses };
+  return {
+    categories,
+    dosageForms,
+    drugs,
+    // PROJECT_SCOPE=book (TASK-318): only MAIN is offered.
+    warehouses: isBookScope()
+      ? warehouses
+          .filter((w) => w.code === BOOK_WAREHOUSE_CODE)
+          .map((w) => ({ ...w, name: BOOK_WAREHOUSE_NAME }))
+      : warehouses,
+  };
 }
 export async function nextProductSequence(categoryId: string, dosageFormId: string) {
   const row = await getPrismaClient().product.findFirst({
@@ -188,6 +204,8 @@ export async function createProduct(body: Record<string, unknown>, actorId: stri
       ]);
       if (!category || !dosageForm || !drug || !warehouse)
         throw new ProductError('ข้อมูลแม่ที่เลือกไม่พบ กรุณาโหลดหน้าใหม่');
+      if (isBookScope() && warehouse.code !== BOOK_WAREHOUSE_CODE)
+        throw new ProductError(BOOK_WAREHOUSE_UNSUPPORTED);
       const highest = await tx.product.findFirst({
         where: { categoryId: input.categoryId, dosageFormId: input.dosageFormId },
         orderBy: { sequence: 'desc' },
@@ -263,6 +281,13 @@ export async function updateProduct(id: string, body: Record<string, unknown>, a
         tx.warehouse.findUnique({ where: { id: input.defaultWarehouseId } }),
       ]);
       if (!drug || !warehouse) throw new ProductError('ข้อมูลแม่ที่เลือกไม่พบ');
+      // A product that already points at another warehouse stays editable; it cannot be moved to one.
+      if (
+        isBookScope() &&
+        warehouse.code !== BOOK_WAREHOUSE_CODE &&
+        input.defaultWarehouseId !== old.defaultWarehouseId
+      )
+        throw new ProductError(BOOK_WAREHOUSE_UNSUPPORTED);
       data = {
         name: input.name,
         drugId: input.drugId,
