@@ -1,5 +1,11 @@
 # งานที่กำลังทำ
 
+## TASK-326 — ปุ่มลบและกู้คืนสินค้าสำหรับ ADMIN (FR-07) — 2026-12-26
+
+- รอทดสอบหน้าจอ — IMPLEMENTED / WAITING_FOR_UAT (26 ธ.ค. 2569; ยังไม่ DONE): tsc + eslint ผ่าน; เทสต์ offline 25 ชุดผ่านทั้งโหมดปกติและ book. ยังไม่ได้เปิดหน้าจริง.
+- รอเจ้าของตัดสิน: API ลบสินค้าไม่กันสินค้าที่ยังมีสต็อกหรือยอดจอง (ยังไม่เปลี่ยนกติกา).
+- (OWNER_APPROVED; branch devtee; commit ได้ ไม่ push; ไม่ใช้ --force; ไม่แตะ Dev/Main; ไม่แก้ schema/migration/.env.local; ไม่เขียนฐานข้อมูล). ใช้ API เดิม ไม่เปลี่ยนกติกาลบ. ไฟล์: src/app/products/[id]/{page,product-deletion}.tsx, scripts/test-product-deletion.mjs.
+
 ## TASK-325 — ผู้ใช้เปลี่ยนรหัสผ่านของตนเอง (FR-03) — 2026-12-26
 
 - รอทดสอบหน้าจอ — IMPLEMENTED / WAITING_FOR_UAT (26 ธ.ค. 2569; ยังไม่ DONE): tsc + eslint ผ่าน; เทสต์ offline 24 ชุด (รวม test-change-password ใหม่) ผ่านทั้งโหมดปกติและ book; build โหมด book ผ่าน. ยังไม่ได้เปิดหน้าจริงและยังไม่ได้เปลี่ยนรหัสกับ Supabase จริง.

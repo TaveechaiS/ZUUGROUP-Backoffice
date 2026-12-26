@@ -28,6 +28,7 @@ import SuccessAlertComponent from '@/components/ui/success-alert-component';
 import ConfirmationDialog from '@/components/ui/confirmation-dialog';
 import StatusBadge from '@/components/ui/status-badge';
 import ProductRecordHistory from './product-record-history';
+import ProductDeletion from './product-deletion';
 import { primaryButtonClass, secondaryButtonClass } from '@/components/ui/form-classes';
 
 const requiredFields = new Set([
@@ -695,7 +696,16 @@ export default function Page() {
         createdAt={product.createdAt}
         revision={historyRevision}
       />
-      {isAdmin && (
+      {isAdmin && !editing && (
+        <ProductDeletion
+          product={product}
+          onRestored={(latest) => {
+            setProduct(latest);
+            setHistoryRevision((n) => n + 1);
+          }}
+        />
+      )}
+      {isAdmin && !product.deletedAt && (
         <div className="flex flex-wrap justify-end gap-3 border-t border-[#d9e3ee] pt-5">
           {editing ? (
             <>
