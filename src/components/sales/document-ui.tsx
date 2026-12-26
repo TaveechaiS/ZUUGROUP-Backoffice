@@ -7,6 +7,7 @@ import {
   secondaryButtonClass,
 } from '@/components/ui/form-classes';
 import ChevronDown from '@/components/ui/chevron-down';
+import { isBookScope } from '@/config/project-scope';
 
 export const ORDER_STATUSES = ['รอตรวจ', 'อนุมัติ', 'ส่งกลับแก้ไข', 'เสร็จสิ้น', 'ยกเลิก'] as const;
 export const VAT_RATE = 7;
@@ -154,12 +155,17 @@ export function Totals({
   );
   const discount = round(lines.reduce((sum, line) => sum + Number(line.discount ?? 0), 0));
   const bill = round(Number(billDiscount ?? 0));
+  // TASK-317: the book has no promotions; a bill discount (from an older document) shows only
+  // when above 0 and never as a promotion.
+  const book = isBookScope();
   const total = round(Math.max(0, lines.reduce((sum, line) => sum + lineTotal(line), 0) - bill));
   const beforeVat = round((total * 100) / (100 + VAT_RATE));
   const rows: [string, number, boolean?][] = [
     ['ราคารวมก่อนส่วนลด', gross],
     ['ส่วนลดรวม', -discount],
-    ...(bill || showBill ? ([['ส่วนลดท้ายบิล (โปรโมชัน)', -bill]] as [string, number][]) : []),
+    ...(bill > 0 || (showBill && !book)
+      ? ([[book ? 'ส่วนลดท้ายบิล' : 'ส่วนลดท้ายบิล (โปรโมชัน)', -bill]] as [string, number][])
+      : []),
     ['มูลค่าก่อน VAT', beforeVat],
     [`VAT ${VAT_RATE}%`, round(total - beforeVat)],
     ['ยอดรวมทั้งสิ้น (รวม VAT)', total, true],

@@ -35,7 +35,7 @@ import {
   type Tx,
 } from '@/server/operations/service';
 import { QUOTE_DISPLAY_STATUSES, QUOTE_VALID_DAYS } from '@/config/quotes';
-import { evaluatePromotion, promotionIdOf } from '@/server/promotions/apply';
+import { assertEditableInBookScope, evaluatePromotion, promotionIdOf } from '@/server/promotions/apply';
 import { linePrice, saleProduct } from '@/server/operations/pricing';
 import type { QuoteLine, QuoteRow } from '@/types/api/quotes';
 import { isSeller, QUOTE_ACTION_ROLES } from '@/config/roles';
@@ -191,6 +191,8 @@ export async function quoteWrite(actor: Actor, raw: unknown, quoteId?: string) {
       );
 
     if (action === 'edit') {
+      promotionIdOf(b.promotionId);
+      assertEditableInBookScope(before.promotionId);
       if (isSeller(actor.roleId) && before.status === Q.approved)
         throw new RecordError(409, 'ใบเสนอราคาอนุมัติแล้ว ต้องส่งกลับก่อนแก้');
       const lines = requestedLines(b.lines);
@@ -252,6 +254,7 @@ export async function quoteWrite(actor: Actor, raw: unknown, quoteId?: string) {
       if (before.status !== Q.approved)
         throw new RecordError(409, 'ต้องเป็นใบเสนอราคาที่อนุมัติแล้ว');
       if (expired) throw new RecordError(409, 'ใบเสนอราคาหมดอายุแล้ว สร้างคำสั่งซื้อไม่ได้');
+      assertEditableInBookScope(before.promotionId);
       const lines = await query<{
         productId: string;
         quantity: number;

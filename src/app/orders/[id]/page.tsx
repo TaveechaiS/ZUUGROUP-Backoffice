@@ -12,6 +12,7 @@ import SuccessAlertComponent from '@/components/ui/success-alert-component';
 import ConfirmationDialog from '@/components/ui/confirmation-dialog';
 import DocumentForm, { type DocumentDraft } from '@/components/sales/document-form';
 import { isSeller } from '@/config/roles';
+import { isBookScope } from '@/config/project-scope';
 import {
   Item,
   Section,
@@ -256,14 +257,16 @@ export default function Page() {
                       )
                     }
                   />
-                  <Item
-                    label="โปรโมชัน"
-                    value={
-                      row.promotion
-                        ? `${row.promotion.code} · ${row.promotion.name}`
-                        : '— (ไม่ใช้โปรโมชัน)'
-                    }
-                  />
+                  {!isBookScope() && (
+                    <Item
+                      label="โปรโมชัน"
+                      value={
+                        row.promotion
+                          ? `${row.promotion.code} · ${row.promotion.name}`
+                          : '— (ไม่ใช้โปรโมชัน)'
+                      }
+                    />
+                  )}
                   <Item label="หมายเหตุ" value={row.notes} />
                 </dl>
               </Section>

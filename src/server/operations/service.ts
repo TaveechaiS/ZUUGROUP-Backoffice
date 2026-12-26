@@ -33,7 +33,12 @@ import type {
   OrderLine,
 } from '@/types/api/operations';
 import type { OpenPurchaseLine } from '@/types/api/purchasing';
-import { evaluatePromotion, promotionIdOf, type AppliedPromotion } from '@/server/promotions/apply';
+import {
+  assertEditableInBookScope,
+  evaluatePromotion,
+  promotionIdOf,
+  type AppliedPromotion,
+} from '@/server/promotions/apply';
 import { linePrice, saleProduct } from '@/server/operations/pricing';
 import { COST_ROLES, isSeller, ORDER_ACTION_ROLES } from '@/config/roles';
 export type Actor = { id: string; roleId: string; name: string };
@@ -1102,6 +1107,8 @@ export async function orderWrite(actor: Actor, raw: unknown, orderId?: string) {
       [...oldLines, ...newLines].map((l) => l.productId),
     );
     if (action === 'edit') {
+      promotionIdOf(b.promotionId);
+      assertEditableInBookScope(before.promotionId);
       if (
         isSeller(actor.roleId) &&
         ![S.pending, S.returned].includes(before.status as typeof S.pending)

@@ -4,6 +4,7 @@
 // through the caller so the confirmation dialog, idempotency key and API call stay with each page.
 import NumberInput from '@/components/ui/number-input';
 import { useEffect, useRef, useState } from 'react';
+import { isBookScope } from '@/config/project-scope';
 import { Get, HttpError, Post } from '@/service/http';
 import type {
   PromotionPage,
@@ -118,10 +119,14 @@ export default function DocumentForm({
   const [customerId, setCustomerId] = useState(initial?.customerId ?? '');
   const [notes, setNotes] = useState(initial?.notes ?? '');
   const [validUntil, setValidUntil] = useState(initial?.validUntil ?? bangkokToday(30));
-  const [promotionId, setPromotionId] = useState(initial?.promotionId ?? '');
+  // TASK-317: PROJECT_SCOPE=book has no promotions: no section, no list call, no preview call,
+  // and nothing is sent on save (a document that already has one is refused by the server).
+  const book = isBookScope();
+  const [promotionId, setPromotionId] = useState(book ? '' : (initial?.promotionId ?? ''));
   const [promotions, setPromotions] = useState<PromotionRow[]>([]);
   const [promotionsError, setPromotionsError] = useState('');
   useEffect(() => {
+    if (book) return;
     const controller = new AbortController();
     Get<PromotionPage>('/api/promotions?status=ใช้งาน&limit=100', controller.signal)
       .then((response) => setPromotions(response.data))
@@ -132,7 +137,7 @@ export default function DocumentForm({
         );
       });
     return () => controller.abort();
-  }, []);
+  }, [book]);
   const promotion = promotions.find((item) => item.id === promotionId);
   const [lines, setLines] = useState<LineInput[]>(
     initial?.lines.length ? initial.lines : [blankLine()],
@@ -381,76 +386,78 @@ export default function DocumentForm({
           </button>
           <Totals lines={priced} billDiscount={billDiscount} showBill={Boolean(promotionId)} />
         </Section>
-        <Section title="โปรโมชัน" open={Boolean(promotionId)}>
-          <label className="block min-w-0">
-            <FieldLabel text="โปรโมชันที่ใช้ (1 โปรต่อเอกสาร)" />
-            <select
-              value={promotionId}
-              onChange={(event) => {
-                setPromotionId(event.target.value);
-                touch();
-              }}
-              className={inputClass}
-            >
-              <option value="">ไม่ใช้โปรโมชัน</option>
-              {initial?.promotionId && !promotion && (
-                <option value={initial.promotionId}>โปรโมชันเดิมของเอกสารนี้</option>
-              )}
-              {promotions.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.code} · {item.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          {promotionsError && (
-            <p role="alert" className="mt-3 text-sm poppins-regular text-red-600">
-              โหลดรายการโปรโมชันไม่สำเร็จ: {promotionsError}
-            </p>
-          )}
-          {promotion && (
-            <p className="mt-3 text-sm text-[#53647c]">
-              เงื่อนไข {conditionText(promotion)} จากสินค้าที่ร่วม {promotion.productCount} รายการ →{' '}
-              {rewardText(promotion)}. ระบบตรวจเงื่อนไขอีกครั้งเมื่อบันทึก
-            </p>
-          )}
-          {promotionId && (
-            <div role="status" aria-live="polite" className="mt-3 text-sm poppins-regular">
-              {!requestKey ? (
-                <p className="text-[#65758b]">
-                  เลือกลูกค้าและกรอกสินค้า/จำนวนให้ครบเพื่อดูส่วนลดโปรโมชัน
-                </p>
-              ) : previewPending ? (
-                <p className="text-[#65758b]">กำลังคำนวณส่วนลด…</p>
-              ) : preview?.message ? (
-                <p className="text-red-600">{preview.message}</p>
-              ) : preview?.data && !preview.data.reached ? (
-                <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-700">
-                  <p className="poppins-semibold">
-                    ยังไม่ถึงเงื่อนไข — ถ้าจะบันทึกตอนนี้ต้องเอาโปรโมชันออกก่อน
+        {!book && (
+          <Section title="โปรโมชัน" open={Boolean(promotionId)}>
+            <label className="block min-w-0">
+              <FieldLabel text="โปรโมชันที่ใช้ (1 โปรต่อเอกสาร)" />
+              <select
+                value={promotionId}
+                onChange={(event) => {
+                  setPromotionId(event.target.value);
+                  touch();
+                }}
+                className={inputClass}
+              >
+                <option value="">ไม่ใช้โปรโมชัน</option>
+                {initial?.promotionId && !promotion && (
+                  <option value={initial.promotionId}>โปรโมชันเดิมของเอกสารนี้</option>
+                )}
+                {promotions.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.code} · {item.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {promotionsError && (
+              <p role="alert" className="mt-3 text-sm poppins-regular text-red-600">
+                โหลดรายการโปรโมชันไม่สำเร็จ: {promotionsError}
+              </p>
+            )}
+            {promotion && (
+              <p className="mt-3 text-sm text-[#53647c]">
+                เงื่อนไข {conditionText(promotion)} จากสินค้าที่ร่วม {promotion.productCount} รายการ →{' '}
+                {rewardText(promotion)}. ระบบตรวจเงื่อนไขอีกครั้งเมื่อบันทึก
+              </p>
+            )}
+            {promotionId && (
+              <div role="status" aria-live="polite" className="mt-3 text-sm poppins-regular">
+                {!requestKey ? (
+                  <p className="text-[#65758b]">
+                    เลือกลูกค้าและกรอกสินค้า/จำนวนให้ครบเพื่อดูส่วนลดโปรโมชัน
                   </p>
-                  <p className="mt-1">ขาดอีก {shortText(preview.data)} จากสินค้าที่ร่วมรายการ</p>
-                </div>
-              ) : preview?.data ? (
-                <div className="rounded-lg border border-green-200 bg-green-50 p-3 text-green-700">
-                  <p className="poppins-semibold">ถึงเงื่อนไขแล้ว</p>
-                  {Number(preview.data.billDiscount) > 0 && (
-                    <p className="mt-1">ส่วนลดท้ายบิล {money(preview.data.billDiscount)} บาท</p>
-                  )}
-                  {preview.data.gifts.length > 0 && (
-                    <ul className="m-0 mt-1 list-disc pl-5">
-                      {preview.data.gifts.map((gift) => (
-                        <li key={gift.productId}>
-                          ของแถม {gift.productName} × {gift.quantity.toLocaleString('th-TH')}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              ) : null}
-            </div>
-          )}
-        </Section>
+                ) : previewPending ? (
+                  <p className="text-[#65758b]">กำลังคำนวณส่วนลด…</p>
+                ) : preview?.message ? (
+                  <p className="text-red-600">{preview.message}</p>
+                ) : preview?.data && !preview.data.reached ? (
+                  <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-700">
+                    <p className="poppins-semibold">
+                      ยังไม่ถึงเงื่อนไข — ถ้าจะบันทึกตอนนี้ต้องเอาโปรโมชันออกก่อน
+                    </p>
+                    <p className="mt-1">ขาดอีก {shortText(preview.data)} จากสินค้าที่ร่วมรายการ</p>
+                  </div>
+                ) : preview?.data ? (
+                  <div className="rounded-lg border border-green-200 bg-green-50 p-3 text-green-700">
+                    <p className="poppins-semibold">ถึงเงื่อนไขแล้ว</p>
+                    {Number(preview.data.billDiscount) > 0 && (
+                      <p className="mt-1">ส่วนลดท้ายบิล {money(preview.data.billDiscount)} บาท</p>
+                    )}
+                    {preview.data.gifts.length > 0 && (
+                      <ul className="m-0 mt-1 list-disc pl-5">
+                        {preview.data.gifts.map((gift) => (
+                          <li key={gift.productId}>
+                            ของแถม {gift.productName} × {gift.quantity.toLocaleString('th-TH')}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                ) : null}
+              </div>
+            )}
+          </Section>
+        )}
         <Section title="หมายเหตุ" open={Boolean(initial?.notes)}>
           <textarea
             aria-label="หมายเหตุ"

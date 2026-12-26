@@ -30,10 +30,15 @@ export const BOOK_HIDDEN_APIS = [
   '/api/reports/finance',
   '/api/customer-requests',
   '/api/customer-follow-ups',
+  // TASK-317: promotions do not exist in the book, including the form preview.
+  '/api/promotions',
+  '/api/promotion-preview',
 ];
 
-/** APIs the book still reads but must not change: quotation/order forms pick promotions. */
-export const BOOK_READ_ONLY_APIS = ['/api/promotions'];
+/** Said when a promotion is sent to a quotation/order write in book scope (400). */
+export const BOOK_PROMOTION_UNSUPPORTED = 'โหมดนี้ไม่รองรับโปรโมชัน';
+/** Said when a promotion-bound document is edited or converted in book scope (409). */
+export const BOOK_PROMOTION_DOCUMENT = 'เอกสารนี้ใช้โปรโมชัน แก้ไขได้ในโหมดปกติเท่านั้น';
 
 /** Roles that cannot be given to a user in book scope; existing users keep theirs. */
 export const BOOK_HIDDEN_ROLES = ['ACCOUNTING_CFO'];
@@ -49,14 +54,9 @@ export const BOOK_PAGE_ROLES: Record<string, string[]> = {
 
 const under = (path: string, prefix: string) => path === prefix || path.startsWith(prefix + '/');
 
-/** True when book scope is on and the path (page or API) is outside it for this method. */
-export function hiddenByScope(path: string, method = 'GET') {
+/** True when book scope is on and the path (page or API) is outside it. */
+export function hiddenByScope(path: string) {
   if (!isBookScope()) return false;
   const pathname = path.split(/[?#]/)[0];
-  if ([...BOOK_HIDDEN_PAGES, ...BOOK_HIDDEN_APIS].some((prefix) => under(pathname, prefix)))
-    return true;
-  return (
-    !['GET', 'HEAD'].includes(method.toUpperCase()) &&
-    BOOK_READ_ONLY_APIS.some((prefix) => under(pathname, prefix))
-  );
+  return [...BOOK_HIDDEN_PAGES, ...BOOK_HIDDEN_APIS].some((prefix) => under(pathname, prefix));
 }

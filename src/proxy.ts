@@ -7,7 +7,7 @@ import { hiddenByScope } from '@/config/project-scope';
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   // PROJECT_SCOPE=book (TASK-313): pages and APIs outside the book do not exist.
-  if (hiddenByScope(pathname, request.method)) {
+  if (hiddenByScope(pathname)) {
     if (pathname === '/api' || pathname.startsWith('/api/'))
       return NextResponse.json(
         { error: 'ไม่พบข้อมูล' },

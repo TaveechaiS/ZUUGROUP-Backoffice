@@ -1,4 +1,4 @@
-// TASK-313: PROJECT_SCOPE=book hides what the project book does not cover; unset = unchanged.
+// TASK-313/317: PROJECT_SCOPE=book hides what the project book does not cover; unset = unchanged.
 // Offline. Run: node --no-warnings --loader ./scripts/ts-test-loader.mjs scripts/test-book-scope.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -182,6 +182,7 @@ function appLoader(extra = {}, dashboards = false) {
       Buffer,
       File,
       FormData,
+      crypto,
       require(name) {
         if (name in extra) return extra[name];
         if (name in stubs) return stubs[name];
@@ -229,7 +230,7 @@ async function dashboards() {
     const html = renderToStaticMarkup(React.createElement(page));
     const hrefs = [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1].replaceAll('&amp;', '&'));
     const activityPages = data.activity.map((row) => moduleFor(row.module).page);
-    result[actor.roleId] = { data, hrefs, requested, activityPages };
+    result[actor.roleId] = { data, hrefs, requested, activityPages, html };
   }
   return result;
 }
@@ -289,8 +290,7 @@ try {
   setScope(undefined);
   const full = visibleMatrix();
   for (const href of [...BOOK_HIDDEN_PAGES, ...BOOK_HIDDEN_APIS, '/api/promotions'])
-    for (const method of ['GET', 'POST', 'PATCH', 'DELETE'])
-      assert.equal(hiddenByScope(href, method), false, `unset ${method} ${href}`);
+    assert.equal(hiddenByScope(href), false, `unset ${href}`);
   assert.equal(roleSelectable('ACCOUNTING_CFO'), true);
   assert.equal(canSeePage('/billing', 'ACCOUNTING_CFO'), true);
   assert.equal(canSeePage('/customers/create', 'SALES'), true);
@@ -375,19 +375,10 @@ try {
     '/api/customer-requests',
     '/api/customer-follow-ups/1',
   ])
-    assert.ok(hiddenByScope(api) && hiddenByScope(api, 'POST'), api);
-  // Promotions: the quotation/order forms read them; management writes are closed.
-  for (const api of ['/api/promotions', '/api/promotions/1']) {
-    assert.equal(hiddenByScope(api, 'GET'), false, 'GET ' + api);
-    for (const method of ['POST', 'PATCH', 'PUT', 'DELETE'])
-      assert.equal(hiddenByScope(api, method), true, method + ' ' + api);
-  }
-  // TASK-316: the form's promotion preview stays open even though promotion writes are closed.
-  assert.equal(
-    hiddenByScope('/api/promotion-preview', 'POST'),
-    false,
-    'POST /api/promotion-preview',
-  );
+    assert.ok(hiddenByScope(api), api);
+  // TASK-317: promotions do not exist in the book: list, one promotion and the form preview.
+  for (const api of ['/api/promotions', '/api/promotions/1', '/api/promotion-preview'])
+    assert.equal(hiddenByScope(api), true, api);
   // Still open: Admin's customer create flow, sales/inventory reports, quotes, orders, users.
   for (const api of [
     '/api/customers',
@@ -399,16 +390,20 @@ try {
     '/api/users',
     '/api/dashboard',
   ]) {
-    assert.equal(hiddenByScope(api, 'GET'), false, api);
-    assert.equal(hiddenByScope(api, 'POST'), false, api);
+    assert.equal(hiddenByScope(api), false, api);
   }
 
   // ---- Book: the proxy enforces it (404 JSON for APIs, not-found rewrite for pages).
   for (const [url, method] of [
     ['/api/billing', 'GET'],
     ['/api/expenses', 'POST'],
+    ['/api/promotions', 'GET'],
+    ['/api/promotions?status=ใช้งาน&limit=100', 'GET'],
     ['/api/promotions', 'POST'],
+    ['/api/promotions/1', 'GET'],
     ['/api/promotions/1', 'PATCH'],
+    ['/api/promotions/1', 'DELETE'],
+    ['/api/promotion-preview', 'POST'],
     ['/api/customer-follow-ups', 'GET'],
   ]) {
     const response = await call(url, method);
@@ -423,8 +418,6 @@ try {
     '/promotions',
   ])
     assert.match(rewrite(await call(url)), /\/_out-of-scope$/, url);
-  const promotions = await call('/api/promotions?status=ใช้งาน&limit=100');
-  assert.notEqual(promotions.status, 404);
   assert.equal(rewrite(await call('/quotes')), '');
   assert.notEqual((await call('/api/quotes')).status, 404);
   assert.ok(!fs.existsSync('src/app/_out-of-scope'), 'rewrite target must stay unmatched');
@@ -447,7 +440,9 @@ try {
   // ---- Book: dashboards have no finance/purchases/customer-request section and no hidden link.
   const bookBoards = await dashboards();
   for (const role of ROLES) {
-    const { data, hrefs, requested, activityPages } = bookBoards[role];
+    const { data, hrefs, requested, activityPages, html } = bookBoards[role];
+    // TASK-317: no promotion or gift card/table anywhere on a book dashboard.
+    assert.ok(!/โปรโมชัน|ของแถม/.test(html), role + ' dashboard shows a promotion/gift figure');
     assert.equal(data.finance, null, role + ' finance');
     for (const task of data.tasks)
       assert.ok(!hiddenByScope(task.href), `${role} task ${task.href}`);
@@ -482,6 +477,8 @@ try {
     assert.ok(fullBoards[role].hrefs.some(outsideBook), 'full ' + role + ' links outside the book');
   assert.ok(fullBoards.ADMIN.requested.includes('finance'));
   assert.ok(fullBoards.ADMIN.data.finance);
+  assert.ok(fullBoards.ADMIN.html.includes('ของแถมที่ให้'), 'full admin keeps the gift card');
+  assert.ok(fullBoards.ADMIN.html.includes('โปรโมชันใช้งาน'), 'full admin keeps promotion card');
   for (const role of ['SALES', 'SUPERVISOR', 'MANAGER']) {
     const { status, calls } = await beginCustomerRequest(role);
     assert.equal(status, 201, 'full ' + role + ' begin');
@@ -495,8 +492,105 @@ try {
     ],
     ROLES,
   );
+  // ---- TASK-317: quotation/order forms, totals and write guards.
+  const FORM_PROPS = {
+    kind: 'quote',
+    options: {
+      products: [],
+      customers: [],
+      warehouses: [],
+      users: [],
+      actor: { id: 'a', roleId: 'ADMIN', name: 'A' },
+      policy: { saleMonths: 0, donationMonths: 0, warningDays: 0 },
+    },
+    busy: false,
+    error: '',
+    submitLabel: 'บันทึก',
+    onSubmit() {},
+    onCancel() {},
+  };
+  function renderForm(initial) {
+    const requests = [];
+    const pending = { then: () => ({ catch() {} }) };
+    const app = appLoader({
+      '@/service/http': {
+        Get: (url) => (requests.push('GET ' + url), pending),
+        Post: (url) => (requests.push('POST ' + url), pending),
+        HttpError: class extends Error {},
+      },
+      react: { ...React, useEffect: (fn) => void fn() },
+    });
+    const Form = app('src/components/sales/document-form.tsx').default;
+    const html = renderToStaticMarkup(React.createElement(Form, { ...FORM_PROPS, initial }));
+    return { html, requests };
+  }
+  const withPromotion = {
+    code: 'QT-1',
+    customerId: '',
+    notes: '',
+    promotionId: crypto.randomUUID(),
+    lines: [{ productId: '', quantity: '1', discount: '0' }],
+  };
+  const renderTotals = (billDiscount, showBill) => {
+    const { Totals } = appLoader()('src/components/sales/document-ui.tsx');
+    return renderToStaticMarkup(
+      React.createElement(Totals, {
+        lines: [{ quantity: 1, unitPrice: 1000, discount: 0 }],
+        billDiscount,
+        showBill,
+      }),
+    );
+  };
+  const promotionGuards = () => appLoader()('src/server/promotions/apply.ts');
+
+  setScope(undefined);
+  {
+    const { html, requests } = renderForm(withPromotion);
+    assert.ok(html.includes('โปรโมชันที่ใช้'), 'full form has the promotion section');
+    assert.ok(requests.some((r) => r.startsWith('GET /api/promotions')), 'full form loads promotions');
+    assert.ok(renderTotals(0, true).includes('ส่วนลดท้ายบิล (โปรโมชัน)'), 'full totals unchanged');
+    const { promotionIdOf, assertEditableInBookScope } = promotionGuards();
+    const some = crypto.randomUUID();
+    assert.equal(promotionIdOf(some), some);
+    assert.equal(promotionIdOf(''), null);
+    assert.doesNotThrow(() => assertEditableInBookScope(some));
+  }
+
+  setScope('book');
+  {
+    for (const initial of [undefined, withPromotion]) {
+      const { html, requests } = renderForm(initial);
+      assert.ok(!html.includes('โปรโมชัน'), 'book form has no promotion section');
+      assert.deepEqual(
+        requests.filter((r) => /promotion/.test(r)),
+        [],
+        'book form must not call the promotion APIs',
+      );
+    }
+    // Detail totals: bill discount only when above 0, never named as a promotion.
+    assert.ok(!renderTotals(0, true).includes('ส่วนลดท้ายบิล'), 'no row at 0');
+    const shown = renderTotals('75.00', false);
+    assert.ok(shown.includes('ส่วนลดท้ายบิล') && !shown.includes('โปรโมชัน'), 'row above 0');
+    const { promotionIdOf, assertEditableInBookScope } = promotionGuards();
+    for (const empty of [undefined, null, ''])
+      assert.equal(promotionIdOf(empty), null, 'empty promotion is allowed');
+    for (const sent of [crypto.randomUUID(), 'x'])
+      assert.throws(
+        () => promotionIdOf(sent),
+        (error) => error.status === 400 && error.message === 'โหมดนี้ไม่รองรับโปรโมชัน',
+      );
+    assert.throws(
+      () => assertEditableInBookScope(crypto.randomUUID()),
+      (error) =>
+        error.status === 409 &&
+        error.message === 'เอกสารนี้ใช้โปรโมชัน แก้ไขได้ในโหมดปกติเท่านั้น',
+    );
+    assert.doesNotThrow(() => assertEditableInBookScope(null));
+  }
+  setScope(undefined);
+
   console.log(
-    `PASS: book scope hides ${outside.length} menu pages and ${BOOK_HIDDEN_APIS.length} APIs (+ promotion writes); dashboards of ${ROLES.length} roles link only inside the book; only Admin starts customer requests; unset scope unchanged (offline)`,
+    `PASS: book scope hides ${outside.length} menu pages and ${BOOK_HIDDEN_APIS.length} APIs (promotions included); dashboards of ${ROLES.length} roles link only inside the book; only Admin starts customer requests; unset scope unchanged (offline)`,
   );
 } finally {
   setScope(original);

@@ -548,7 +548,7 @@ export default function AdminDashboard() {
                     <Mini
                       label="กำไรขั้นต้น"
                       value={money(data.sales.profit)}
-                      hint={`${share(Number(data.sales.profit), Number(data.sales.net))} ของยอดก่อน VAT · ต้นทุนขาย ${money(data.sales.cost)} · ของแถม ${money(data.sales.giftCost)}`}
+                      hint={`${share(Number(data.sales.profit), Number(data.sales.net))} ของยอดก่อน VAT · ต้นทุนขาย ${money(data.sales.cost)}${hiddenByScope('/promotions') ? '' : ` · ของแถม ${money(data.sales.giftCost)}`}`}
                       tone={Number(data.sales.profit) < 0 ? 'text-red-600' : 'text-emerald-600'}
                       href="/reports/sales/products"
                     />
@@ -576,12 +576,15 @@ export default function AdminDashboard() {
                         Number(data.sales.gross),
                       )} ของยอดก่อนลด · ท้ายบิล ${money(data.sales.billDiscount)}`}
                     />
-                    <Mini
-                      label="ของแถมที่ให้"
-                      value={num(data.sales.giftQuantity)}
-                      hint={`มูลค่าตามราคาขาย ${money(data.sales.giftValue)} บาท`}
-                      href={hiddenByScope('/promotions') ? undefined : '/promotions'}
-                    />
+                    {/* PROJECT_SCOPE=book: promotions and the gifts they give do not exist. */}
+                    {!hiddenByScope('/promotions') && (
+                      <Mini
+                        label="ของแถมที่ให้"
+                        value={num(data.sales.giftQuantity)}
+                        hint={`มูลค่าตามราคาขาย ${money(data.sales.giftValue)} บาท`}
+                        href="/promotions"
+                      />
+                    )}
                   </div>
                   <Trend rows={data.sales.trend} />
                 </div>
@@ -1150,8 +1153,12 @@ export default function AdminDashboard() {
 
           <Section
             section="products"
-            title="สินค้าและโปรโมชัน"
-            description="สินค้าแยกสถานะ/หมวด และโปรโมชันที่ใช้งาน"
+            title={hiddenByScope('/promotions') ? 'สินค้า' : 'สินค้าและโปรโมชัน'}
+            description={
+              hiddenByScope('/promotions')
+                ? 'สินค้าแยกสถานะ/หมวด'
+                : 'สินค้าแยกสถานะ/หมวด และโปรโมชันที่ใช้งาน'
+            }
             query={query}
             summary={
               <div className="grid gap-6 lg:grid-cols-3">
@@ -1163,16 +1170,20 @@ export default function AdminDashboard() {
                     hint={`ใกล้หมดเขต ${num(data.products.promotionsEnding)}`}
                     href="/promotions"
                   />
-                  <Mini
-                    label="ใบเสนอราคาที่ใช้โปร"
-                    value={num(data.products.promotionQuotes)}
-                    hint="ในช่วงนี้"
-                  />
-                  <Mini
-                    label="คำสั่งซื้อที่ใช้โปร"
-                    value={num(data.products.promotionOrders)}
-                    hint="ในช่วงนี้"
-                  />
+                  {!hiddenByScope('/promotions') && (
+                    <>
+                      <Mini
+                        label="ใบเสนอราคาที่ใช้โปร"
+                        value={num(data.products.promotionQuotes)}
+                        hint="ในช่วงนี้"
+                      />
+                      <Mini
+                        label="คำสั่งซื้อที่ใช้โปร"
+                        value={num(data.products.promotionOrders)}
+                        hint="ในช่วงนี้"
+                      />
+                    </>
+                  )}
                 </div>
                 <Breakdown title="ตามสถานะ" rows={data.products.statuses} badge />
                 <Breakdown title="ตามหมวดหมู่" rows={data.products.categories} />

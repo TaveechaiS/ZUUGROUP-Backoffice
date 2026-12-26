@@ -1,5 +1,10 @@
 import 'server-only';
 import { Prisma } from '@/generated/prisma/client';
+import {
+  BOOK_PROMOTION_DOCUMENT,
+  BOOK_PROMOTION_UNSUPPORTED,
+  isBookScope,
+} from '@/config/project-scope';
 import { RecordError } from '@/server/validation/records';
 import { bangkokDay, id } from '@/server/operations/domain';
 import type { Tx } from '@/server/operations/service';
@@ -37,7 +42,19 @@ export type PromotionResult = {
 };
 
 export function promotionIdOf(value: unknown) {
-  return value === undefined || value === null || value === '' ? null : id(value, 'โปรโมชัน');
+  if (value === undefined || value === null || value === '') return null;
+  // TASK-317: the book has no promotions, so a quotation/order write cannot carry one.
+  if (isBookScope()) throw new RecordError(400, BOOK_PROMOTION_UNSUPPORTED);
+  return id(value, 'โปรโมชัน');
+}
+
+/**
+ * TASK-317: in book scope a document that already carries a promotion cannot be edited or
+ * converted (its bill discount and gifts could not be recomputed); approval, return, cancel and
+ * completion do not call this and keep working.
+ */
+export function assertEditableInBookScope(documentPromotionId: string | null) {
+  if (isBookScope() && documentPromotionId) throw new RecordError(409, BOOK_PROMOTION_DOCUMENT);
 }
 
 // TASK-316: the save path locks the promotion row; the read-only preview does not.
