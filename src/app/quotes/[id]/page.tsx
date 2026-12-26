@@ -199,7 +199,7 @@ export default function Page() {
       {row && options && (
         <>
           <header className="hidden border-b border-[#d9e3ee] pb-3 print:flex print:items-end print:justify-between">
-            <p className="text-xl poppins-bold text-[#26364b]">{APP_CONFIG.name}</p>
+            <p className="text-xl poppins-bold text-[#26364b]">{APP_CONFIG.legalName}</p>
             <p className="text-xl poppins-semibold text-[#26364b]">ใบเสนอราคา</p>
           </header>
           <div className="flex flex-wrap items-start justify-between gap-4">

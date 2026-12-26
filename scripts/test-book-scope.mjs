@@ -1308,6 +1308,8 @@ try {
       'full form loads promotions',
     );
     assert.ok(renderTotals(0, true).includes('ส่วนลดท้ายบิล (โปรโมชัน)'), 'full totals unchanged');
+    assert.ok(!renderTotals(0, true).includes('-0.00'), 'zero discounts have no minus sign');
+    assert.ok(renderTotals('75.00', false).includes('-75.00'), 'a real discount keeps it');
     const { promotionIdOf, assertEditableInBookScope } = promotionGuards();
     const some = crypto.randomUUID();
     assert.equal(promotionIdOf(some), some);
@@ -1330,6 +1332,7 @@ try {
     assert.ok(!renderTotals(0, true).includes('ส่วนลดท้ายบิล'), 'no row at 0');
     const shown = renderTotals('75.00', false);
     assert.ok(shown.includes('ส่วนลดท้ายบิล') && !shown.includes('โปรโมชัน'), 'row above 0');
+    assert.ok(!renderTotals(0, false).includes('-0.00'), 'zero discounts have no minus sign');
     const { promotionIdOf, assertEditableInBookScope } = promotionGuards();
     for (const empty of [undefined, null, ''])
       assert.equal(promotionIdOf(empty), null, 'empty promotion is allowed');

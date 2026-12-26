@@ -17,7 +17,8 @@ export const primaryButton = primaryButtonClass;
 export const secondaryButton = secondaryButtonClass;
 
 export const money = (value: unknown) =>
-  Number(value ?? 0).toLocaleString('th-TH', {
+  // `|| 0` turns the -0 of a negated zero discount into 0, so it never prints as "-0.00".
+  (Number(value ?? 0) || 0).toLocaleString('th-TH', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });

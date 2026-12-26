@@ -43,6 +43,12 @@
     /* beats the screen rule below: paper stays white */
     background: #fff !important;
   }
+
+  /* a section the user collapsed still prints its content */
+  details::details-content {
+    display: block !important;
+    content-visibility: visible !important;
+  }
 }
 
 body {
