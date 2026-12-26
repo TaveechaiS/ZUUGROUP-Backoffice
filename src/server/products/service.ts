@@ -252,10 +252,35 @@ export async function createProduct(body: Record<string, unknown>, actorId: stri
     throw error;
   }
 }
+/**
+ * TASK-326: a product that still has stock or reservations in any warehouse cannot be
+ * deleted. Runs under the product lock that receiving and reserving take, so the balance
+ * cannot change before the delete commits.
+ */
+async function assertNoStock(tx: Prisma.TransactionClient, productId: string, unit: string) {
+  const [stock] = await tx.$queryRaw<{ quantity: number; reserved: number; other: number }[]>(
+    Prisma.sql`SELECT COALESCE(sum(b.quantity),0)::int AS quantity,COALESCE(sum(b.reserved),0)::int AS reserved,COALESCE(sum(b.quantity+b.reserved) FILTER (WHERE w.code<>${BOOK_WAREHOUSE_CODE}),0)::int AS other FROM product_lots l JOIN stock_balances b ON b.lot_id=l.id JOIN warehouses w ON w.id=b.warehouse_id WHERE l.product_id=${productId}::uuid`,
+  );
+  if (stock.quantity <= 0 && stock.reserved <= 0) return;
+  // The book shows one warehouse: say nothing about amounts that include another one.
+  if (isBookScope() && stock.other > 0)
+    throw new ProductError('ลบไม่ได้ สินค้านี้ยังมียอดคงเหลือในระบบ', 409);
+  const amount = (value: number) => `${value.toLocaleString('th-TH')} ${unit}`;
+  const parts = [
+    stock.quantity > 0 ? `มีคงเหลือ ${amount(stock.quantity)}` : '',
+    stock.reserved > 0 ? `ถูกจอง ${amount(stock.reserved)}` : '',
+  ].filter(Boolean);
+  throw new ProductError(`ลบไม่ได้ สินค้านี้ยัง${parts.join(' และ')}`, 409);
+}
 export async function updateProduct(id: string, body: Record<string, unknown>, actorId: string) {
   const action = body.action;
   const prisma = getPrismaClient();
   return prisma.$transaction(async (tx) => {
+    // Same key as lockProducts in operations/service.ts; taken before the row is read.
+    if (action === 'delete')
+      await tx.$queryRaw(
+        Prisma.sql`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${id.toLowerCase()},0))`,
+      );
     const old = await tx.product.findUnique({ where: { id } });
     if (!old) throw new ProductError('ไม่พบสินค้า', 404);
     let data;
@@ -264,6 +289,7 @@ export async function updateProduct(id: string, body: Record<string, unknown>, a
       if ((action === 'delete' && old.deletedAt) || (action === 'restore' && !old.deletedAt)) {
         throw new ProductError('สถานะการลบของสินค้านี้เปลี่ยนไปแล้ว', 409);
       }
+      if (action === 'delete') await assertNoStock(tx, old.id, old.unit);
       data = {
         deletedAt: action === 'delete' ? new Date() : null,
         deletedById: action === 'delete' ? actorId : null,
